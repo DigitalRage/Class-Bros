@@ -4253,24 +4253,24 @@
         // =========================================================================
         // 2.5D ISOMETRIC OPEN WORLD ENGINE (Rust/WASM Kernel + Pre-Baked Geometry Sectors)
         // =========================================================================
-        const ISO_WORLD_WIDTH = 4200;
-        const ISO_WORLD_HEIGHT = 4200;
+        const ISO_WORLD_WIDTH = 7200;
+        const ISO_WORLD_HEIGHT = 7200;
         const ISO_GRID_STEP = 60;
-        const ISO_GRID_COLS = 70;
-        const ISO_GRID_ROWS = 70;
-        const ISO_VERT_COLS = 71;
-        const ISO_VERT_ROWS = 71;
+        const ISO_GRID_COLS = 120;
+        const ISO_GRID_ROWS = 120;
+        const ISO_VERT_COLS = 121;
+        const ISO_VERT_ROWS = 121;
         const ISO_TILE_W = 68;
         const ISO_TILE_H = 34;
-        const ISO_ELEV_SCALE = 56;
+        const ISO_ELEV_SCALE = 64;
         const ISO_CHUNK_SIZE = 300;
-        const ISO_CHUNK_COLS = 14;
-        const ISO_CHUNK_ROWS = 14;
-        const ISO_SECTOR_TILES = 10; // 10x10 tiles per pre-baked terrain geometry sector (7x7 sectors)
-        const ISO_SECTOR_COLS = 7;
-        const ISO_SECTOR_ROWS = 7;
+        const ISO_CHUNK_COLS = 24;
+        const ISO_CHUNK_ROWS = 24;
+        const ISO_SECTOR_TILES = 10; // 10x10 tiles per pre-baked terrain geometry sector (12x12 sectors)
+        const ISO_SECTOR_COLS = 12;
+        const ISO_SECTOR_ROWS = 12;
 
-        const ISO_WASM_BASE64 = "AGFzbQEAAAABGgNgAn19AX1gA319fQF9YAh9fX19f39/fwF/AwYFAAEAAAIFAwEAAgdeBgZtZW1vcnkCAA53b3JsZF90b19pc29feAAADndvcmxkX3RvX2lzb195AAELc2FtcGxlX2VsZXYAAgxzYW1wbGVfbW9pc3QAAxJjdWxsX3Zpc2libGVfdGlsZXMABAqEBQUTACAAIAGTQwAAcEKVQwAACEKUCygAIAAgAZJDAABwQpVDAACIQZRDAAAAACACQ+xROD6Tl0MAAGBClJMLpQEFAn0CfwJ9AX8EfUMAAAAAQ33/i0IgAEMAAHBClZaXIQIgAqghBCACIASykyEGQwAAAABDff+LQiABQwAAcEKVlpchAyADqCEFIAMgBbKTIQcgBUHHAGwgBGpBAnRBAGoiCCoCACEJIAgqAgQhCiAIKgKcAiELIAgqAqACIQwgCSAKIAmTIAaUkiALIAwgC5MgBpSSIAkgCiAJkyAGlJKTIAeUkgunAQUCfQJ/An0BfwR9QwAAAABDff+LQiAAQwAAcEKVlpchAiACqCEEIAIgBLKTIQZDAAAAAEN9/4tCIAFDAABwQpWWlyEDIAOoIQUgAyAFspMhByAFQccAbCAEakECdEGAoAFqIggqAgAhCSAIKgIEIQogCCoCnAIhCyAIKgKgAiEMIAkgCiAJkyAGlJIgCyAMIAuTIAaUkiAJIAogCZMgBpSSkyAHlJIL9AEDBH8GfQJ/IABDAACgQpMhDiAAIAKSQwAAoEKSIQ8gAUMAANxCkyEQIAEgA5JDAADcQpIhEUEAIRJBgMgGIRMgBiEIAkADQCAIIAdKDQEgBCEJAkADQCAJIAVKDQEgEkGACE4NASAIQcYAbCAJaiIKQQJ0IgsqAoDAAiIMIA5dIAsqAoDgAyENBEAFIAwgD14EQAUgDSAQXQRABSANIBFeBEAFIBMgDDgCACATIA04AgQgEyALKgKAgAU4AgggEyAKLQCAoAY2AgwgE0EQaiETIBJBAWohEgsLCwsgCUEBaiEJDAALCyAIQQFqIQgMAAsLIBIL";
+        const ISO_WASM_BASE64 = ""; // Rebuild with rust-iso-engine/build_wasm.sh to enable the 120x120 Rust kernel.
         let isoWasmExports = null;
         let isoWasmMemory = null;
         let isoWasmSynced = false;
@@ -4324,7 +4324,7 @@
         // Boot Rust/WASM binary synchronously/asynchronously (works on file:// and HTTP stock hosting)
         (function bootIsoWasmKernel() {
             try {
-                if (typeof WebAssembly === 'undefined') return;
+                if (typeof WebAssembly === 'undefined' || !ISO_WASM_BASE64) return;
                 const binStr = atob(ISO_WASM_BASE64);
                 const bytes = new Uint8Array(binStr.length);
                 for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
@@ -4339,12 +4339,12 @@
         function syncIsoDataToWasmMemory() {
             if (!isoInitialized || !isoWasmMemory || isoWasmSynced) return;
             const buf = isoWasmMemory.buffer;
-            new Float32Array(buf, 0x00000, isoElevGrid.length).set(isoElevGrid);
-            new Float32Array(buf, 0x05000, isoMoistGrid.length).set(isoMoistGrid);
-            new Float32Array(buf, 0x0A000, isoTileIsoX.length).set(isoTileIsoX);
-            new Float32Array(buf, 0x0F000, isoTileIsoY.length).set(isoTileIsoY);
-            new Float32Array(buf, 0x14000, isoTileExtrude.length).set(isoTileExtrude);
-            new Uint8Array(buf, 0x19000, isoTileBiomeId.length).set(isoTileBiomeId);
+            new Float32Array(buf, 0x10000, isoElevGrid.length).set(isoElevGrid);
+            new Float32Array(buf, 0x1F000, isoMoistGrid.length).set(isoMoistGrid);
+            new Float32Array(buf, 0x2E000, isoTileIsoX.length).set(isoTileIsoX);
+            new Float32Array(buf, 0x3D000, isoTileIsoY.length).set(isoTileIsoY);
+            new Float32Array(buf, 0x4C000, isoTileExtrude.length).set(isoTileExtrude);
+            new Uint8Array(buf, 0x5B000, isoTileBiomeId.length).set(isoTileBiomeId);
             isoWasmSynced = true;
         }
 
@@ -4733,11 +4733,11 @@
 
             // 4. Place 5 Shrines
             const shrineTargets = [
-                { x: 950, y: 950 },
-                { x: 3250, y: 1050 },
-                { x: 1050, y: 3200 },
-                { x: 3200, y: 3150 },
-                { x: 2100, y: 1200 }
+                { x: 1629, y: 1629 },
+                { x: 5571, y: 1800 },
+                { x: 1800, y: 5486 },
+                { x: 5486, y: 5400 },
+                { x: 3600, y: 2057 }
             ];
 
             shrineTargets.forEach((target, idx) => {

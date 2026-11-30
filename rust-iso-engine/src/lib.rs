@@ -3,39 +3,44 @@
 use core::panic::PanicInfo;
 
 #[panic_handler]
-fn panic(_info: &PanicInfo) -> ! {
-    loop {}
-}
+fn panic(_info: &PanicInfo) -> ! { loop {} }
 
-pub const WORLD_WIDTH: f32 = 4200.0;
-pub const WORLD_HEIGHT: f32 = 4200.0;
+pub const WORLD_WIDTH: f32 = 7200.0;
+pub const WORLD_HEIGHT: f32 = 7200.0;
 pub const GRID_STEP: f32 = 60.0;
-pub const GRID_COLS: usize = 70;
-pub const GRID_ROWS: usize = 70;
-pub const VERT_COLS: usize = 71;
-pub const VERT_ROWS: usize = 71;
+pub const GRID_COLS: usize = 120;
+pub const GRID_ROWS: usize = 120;
+pub const VERT_COLS: usize = 121;
+pub const VERT_ROWS: usize = 121;
 pub const TILE_W: f32 = 68.0;
 pub const TILE_H: f32 = 34.0;
-pub const ELEV_SCALE: f32 = 56.0;
+pub const ELEV_SCALE: f32 = 64.0;
+pub const MAX_PLATFORMS: usize = 256;
+
+// Reserve the first 64 KiB for Rust/wasm-ld metadata; keep these offsets synchronized with index.html.
+pub const ELEV_OFFSET: usize = 0x10000;
+pub const MOIST_OFFSET: usize = 0x1F000;
+pub const TILE_X_OFFSET: usize = 0x2E000;
+pub const TILE_Y_OFFSET: usize = 0x3D000;
+pub const TILE_EXTRUDE_OFFSET: usize = 0x4C000;
+pub const TILE_BIOME_OFFSET: usize = 0x5B000;
+pub const PLATFORMS_OFFSET: usize = 0x5F000;
+pub const PHYSICS_OUT_OFFSET: usize = 0x62000;
 
 #[repr(C)]
 #[derive(Copy, Clone)]
-pub struct VisibleTile {
-    pub px: f32,
-    pub py: f32,
-    pub extrude: f32,
-    pub biome_id: u32,
+pub struct IsoPlatform {
+    pub x: f32, pub y: f32, pub half_w: f32, pub half_d: f32,
+    pub z_base: f32, pub z_top: f32,
+    pub move_amp_x: f32, pub move_amp_y: f32, pub move_amp_z: f32,
+    pub move_freq: f32, pub phase: f32, pub kind: u32,
 }
 
 #[repr(C)]
-pub struct IsoEngineState {
-    pub elev_grid: [f32; VERT_COLS * VERT_ROWS],
-    pub moist_grid: [f32; VERT_COLS * VERT_ROWS],
-    pub tile_iso_x: [f32; GRID_COLS * GRID_ROWS],
-    pub tile_iso_y: [f32; GRID_COLS * GRID_ROWS],
-    pub tile_extrude: [f32; GRID_COLS * GRID_ROWS],
-    pub tile_biome: [u8; GRID_COLS * GRID_ROWS],
-    pub visible_tiles: [VisibleTile; 1024],
+#[derive(Copy, Clone)]
+pub struct PhysicsResult {
+    pub floor_z: f32, pub bounce_impulse: f32,
+    pub hit_platform_idx: i32, pub blocked_wall: u32,
 }
 
 #[no_mangle]
@@ -50,84 +55,73 @@ pub extern "C" fn world_to_iso_y(wx: f32, wy: f32, elev: f32) -> f32 {
 }
 
 #[inline(always)]
-unsafe fn sample_grid(base_ptr: *const f32, wx: f32, wy: f32) -> f32 {
-    let gx = (wx / GRID_STEP).clamp(0.0, 69.999);
-    let gy = (wy / GRID_STEP).clamp(0.0, 69.999);
-    let c0 = gx as usize;
-    let r0 = gy as usize;
-    let fx = gx - (c0 as f32);
-    let fy = gy - (r0 as f32);
-
-    let idx = r0 * VERT_COLS + c0;
-    let v00 = *base_ptr.add(idx);
-    let v10 = *base_ptr.add(idx + 1);
-    let v01 = *base_ptr.add(idx + VERT_COLS);
-    let v11 = *base_ptr.add(idx + VERT_COLS + 1);
-
-    let top = v00 + (v10 - v00) * fx;
-    let bot = v01 + (v11 - v01) * fx;
-    top + (bot - top) * fy
+unsafe fn sample_grid(base: *const f32, wx: f32, wy: f32) -> f32 {
+    let gx = (wx / GRID_STEP).clamp(0.0, 119.999);
+    let gy = (wy / GRID_STEP).clamp(0.0, 119.999);
+    let col = gx as usize;
+    let row = gy as usize;
+    let fx = gx - col as f32;
+    let fy = gy - row as f32;
+    let idx = row * VERT_COLS + col;
+    let a = *base.add(idx);
+    let b = *base.add(idx + 1);
+    let c = *base.add(idx + VERT_COLS);
+    let d = *base.add(idx + VERT_COLS + 1);
+    let top = a + (b - a) * fx;
+    let bottom = c + (d - c) * fx;
+    top + (bottom - top) * fy
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn sample_elev(wx: f32, wy: f32) -> f32 {
-    sample_grid(0x00000 as *const f32, wx, wy)
+    sample_grid(ELEV_OFFSET as *const f32, wx, wy)
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn sample_moist(wx: f32, wy: f32) -> f32 {
-    sample_grid(0x05000 as *const f32, wx, wy)
+    sample_grid(MOIST_OFFSET as *const f32, wx, wy)
+}
+
+#[inline(always)]
+fn fast_sin(mut x: f32) -> f32 {
+    const PI: f32 = 3.14159265;
+    const TAU: f32 = 6.2831853;
+    x %= TAU;
+    if x > PI { x -= TAU; }
+    if x < -PI { x += TAU; }
+    let x2 = x * x;
+    x * (1.0 - x2 * (0.16666667 - x2 * (0.00833333 - x2 * 0.0001984)))
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn cull_visible_tiles(
-    cam_x: f32,
-    cam_y: f32,
-    view_w: f32,
-    view_h: f32,
-    min_col: i32,
-    max_col: i32,
-    min_row: i32,
-    max_row: i32,
-) -> i32 {
-    let min_x = cam_x - 80.0;
-    let max_x = cam_x + view_w + 80.0;
-    let min_y = cam_y - 110.0;
-    let max_y = cam_y + view_h + 110.0;
-
-    let tile_x_ptr = 0x0A000 as *const f32;
-    let tile_y_ptr = 0x0F000 as *const f32;
-    let tile_ext_ptr = 0x14000 as *const f32;
-    let tile_biome_ptr = 0x19000 as *const u8;
-    let mut out_ptr = 0x1A400 as *mut VisibleTile;
-
-    let mut count: i32 = 0;
-    let mut row = min_row;
-    while row <= max_row {
-        let mut col = min_col;
-        while col <= max_col {
-            if count >= 1024 {
-                break;
+pub unsafe extern "C" fn resolve_iso_platform_physics(
+    wx: f32, wy: f32, wz: f32, vz: f32, platform_count: usize, time_sec: f32,
+) {
+    let platforms = PLATFORMS_OFFSET as *const IsoPlatform;
+    let output = PHYSICS_OUT_OFFSET as *mut PhysicsResult;
+    let mut best_floor = 0.0f32;
+    let mut bounce = 0.0f32;
+    let mut hit_idx = -1i32;
+    let mut blocked = 0u32;
+    let count = platform_count.min(MAX_PLATFORMS);
+    let mut i = 0usize;
+    while i < count {
+        let p = &*platforms.add(i);
+        let s = fast_sin(time_sec * p.move_freq + p.phase);
+        let px = p.x + p.move_amp_x * s;
+        let py = p.y + p.move_amp_y * s;
+        let top = p.z_top + p.move_amp_z * s;
+        let base = p.z_base + p.move_amp_z * s;
+        if (wx - px).abs() <= p.half_w + 12.0 && (wy - py).abs() <= p.half_d + 12.0 {
+            if vz <= 0.0 && wz >= top - 14.0 && top >= best_floor {
+                best_floor = top;
+                hit_idx = i as i32;
+                if p.kind == 2 { bounce = 560.0; }
+            } else if wz + 28.0 > base && wz < top - 14.0 {
+                blocked = 1;
             }
-            let t_idx = (row * 70 + col) as usize;
-            let px = *tile_x_ptr.add(t_idx);
-            let py = *tile_y_ptr.add(t_idx);
-
-            if !(px < min_x || px > max_x || py < min_y || py > max_y) {
-                let extrude = *tile_ext_ptr.add(t_idx);
-                let biome_id = *tile_biome_ptr.add(t_idx) as u32;
-                out_ptr.write(VisibleTile {
-                    px,
-                    py,
-                    extrude,
-                    biome_id,
-                });
-                out_ptr = out_ptr.add(1);
-                count += 1;
-            }
-            col += 1;
         }
-        row += 1;
+        i += 1;
     }
-    count
+    output.write(PhysicsResult { floor_z: best_floor, bounce_impulse: bounce, hit_platform_idx: hit_idx, blocked_wall: blocked });
 }
