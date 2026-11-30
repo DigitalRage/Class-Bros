@@ -4251,21 +4251,31 @@
         let worldBouncePads = [];
 
         // =========================================================================
-        // 2.5D ISOMETRIC OPEN WORLD ENGINE (High-Performance Cached Terrain & Spatial Grid)
+        // 2.5D ISOMETRIC OPEN WORLD ENGINE (Rust/WASM Kernel + Pre-Baked Geometry Sectors)
         // =========================================================================
         const ISO_WORLD_WIDTH = 4200;
         const ISO_WORLD_HEIGHT = 4200;
         const ISO_GRID_STEP = 60;
-        const ISO_GRID_COLS = Math.floor(ISO_WORLD_WIDTH / ISO_GRID_STEP); // 70
-        const ISO_GRID_ROWS = Math.floor(ISO_WORLD_HEIGHT / ISO_GRID_STEP); // 70
+        const ISO_GRID_COLS = 70;
+        const ISO_GRID_ROWS = 70;
+        const ISO_VERT_COLS = 71;
+        const ISO_VERT_ROWS = 71;
         const ISO_TILE_W = 68;
         const ISO_TILE_H = 34;
         const ISO_ELEV_SCALE = 56;
         const ISO_CHUNK_SIZE = 300;
-        const ISO_CHUNK_COLS = Math.ceil(ISO_WORLD_WIDTH / ISO_CHUNK_SIZE); // 14
-        const ISO_CHUNK_ROWS = Math.ceil(ISO_WORLD_HEIGHT / ISO_CHUNK_SIZE); // 14
+        const ISO_CHUNK_COLS = 14;
+        const ISO_CHUNK_ROWS = 14;
+        const ISO_SECTOR_TILES = 10; // 10x10 tiles per pre-baked terrain geometry sector (7x7 sectors)
+        const ISO_SECTOR_COLS = 7;
+        const ISO_SECTOR_ROWS = 7;
 
-        // Frozen biome definitions so zero object allocations happen per frame
+        const ISO_WASM_BASE64 = "AGFzbQEAAAABGgNgAn19AX1gA319fQF9YAh9fX19f39/fwF/AwYFAAEAAAIFAwEAAgdeBgZtZW1vcnkCAA53b3JsZF90b19pc29feAAADndvcmxkX3RvX2lzb195AAELc2FtcGxlX2VsZXYAAgxzYW1wbGVfbW9pc3QAAxJjdWxsX3Zpc2libGVfdGlsZXMABAqEBQUTACAAIAGTQwAAcEKVQwAACEKUCygAIAAgAZJDAABwQpVDAACIQZRDAAAAACACQ+xROD6Tl0MAAGBClJMLpQEFAn0CfwJ9AX8EfUMAAAAAQ33/i0IgAEMAAHBClZaXIQIgAqghBCACIASykyEGQwAAAABDff+LQiABQwAAcEKVlpchAyADqCEFIAMgBbKTIQcgBUHHAGwgBGpBAnRBAGoiCCoCACEJIAgqAgQhCiAIKgKcAiELIAgqAqACIQwgCSAKIAmTIAaUkiALIAwgC5MgBpSSIAkgCiAJkyAGlJKTIAeUkgunAQUCfQJ/An0BfwR9QwAAAABDff+LQiAAQwAAcEKVlpchAiACqCEEIAIgBLKTIQZDAAAAAEN9/4tCIAFDAABwQpWWlyEDIAOoIQUgAyAFspMhByAFQccAbCAEakECdEGAoAFqIggqAgAhCSAIKgIEIQogCCoCnAIhCyAIKgKgAiEMIAkgCiAJkyAGlJIgCyAMIAuTIAaUkiAJIAogCZMgBpSSkyAHlJIL9AEDBH8GfQJ/IABDAACgQpMhDiAAIAKSQwAAoEKSIQ8gAUMAANxCkyEQIAEgA5JDAADcQpIhEUEAIRJBgMgGIRMgBiEIAkADQCAIIAdKDQEgBCEJAkADQCAJIAVKDQEgEkGACE4NASAIQcYAbCAJaiIKQQJ0IgsqAoDAAiIMIA5dIAsqAoDgAyENBEAFIAwgD14EQAUgDSAQXQRABSANIBFeBEAFIBMgDDgCACATIA04AgQgEyALKgKAgAU4AgggEyAKLQCAoAY2AgwgE0EQaiETIBJBAWohEgsLCwsgCUEBaiEJDAALCyAIQQFqIQgMAAsLIBIL";
+        let isoWasmExports = null;
+        let isoWasmMemory = null;
+        let isoWasmSynced = false;
+
+        // Frozen biome definitions (zero per-frame allocations)
         const ISO_BIOMES = Object.freeze({
             DEEP_OCEAN: Object.freeze({ id: 0, name: 'Deep Ocean', color: '#163a5f', sideDark: '#0e2742', sideLight: '#133152', walkable: false, slow: 1.0 }),
             SHALLOWS:   Object.freeze({ id: 1, name: 'Shallows & Lagoon', color: '#245c8a', sideDark: '#194366', sideLight: '#1f5078', walkable: true, slow: 0.68 }),
@@ -4289,15 +4299,13 @@
 
         let isoInitialized = false;
         const isoProps = [];
-        let isoPropChunks = null; // Spatial hash buckets for O(1) prop collision & viewport culling
+        let isoPropChunks = null;
         const isoShrines = [];
         const isoParticles = [];
         const isoCamera = { x: 0, y: 0 };
         let isoMinimapCanvas = null;
 
-        // Precomputed 71x71 vertex/tile tables (eliminates all runtime FBM/Math.pow/Math.hypot in render loop)
-        const ISO_VERT_COLS = ISO_GRID_COLS + 1;
-        const ISO_VERT_ROWS = ISO_GRID_ROWS + 1;
+        // Typed arrays mapped directly into Rust/WASM linear memory layout
         const isoElevGrid = new Float32Array(ISO_VERT_COLS * ISO_VERT_ROWS);
         const isoMoistGrid = new Float32Array(ISO_VERT_COLS * ISO_VERT_ROWS);
         const isoTileElev = new Float32Array(ISO_GRID_COLS * ISO_GRID_ROWS);
@@ -4306,11 +4314,39 @@
         const isoTileIsoY = new Float32Array(ISO_GRID_COLS * ISO_GRID_ROWS);
         const isoTileExtrude = new Float32Array(ISO_GRID_COLS * ISO_GRID_ROWS);
 
-        // Pre-rendered offscreen sprites for trees, cacti, boulders, and flowers
+        // Pre-baked 7x7 isometric terrain geometry sector canvases (eliminates per-frame polygon rasterization!)
+        const isoTerrainSectors = new Array(ISO_SECTOR_COLS * ISO_SECTOR_ROWS).fill(null);
+
         const isoPropSprites = {};
-        // Reusable renderable queue to avoid per-frame object/array GC pressure
         const isoRenderQueue = [];
         let isoRenderQueueLen = 0;
+
+        // Boot Rust/WASM binary synchronously/asynchronously (works on file:// and HTTP stock hosting)
+        (function bootIsoWasmKernel() {
+            try {
+                if (typeof WebAssembly === 'undefined') return;
+                const binStr = atob(ISO_WASM_BASE64);
+                const bytes = new Uint8Array(binStr.length);
+                for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+                WebAssembly.instantiate(bytes.buffer, {}).then((result) => {
+                    isoWasmExports = result.instance.exports;
+                    isoWasmMemory = isoWasmExports.memory;
+                    syncIsoDataToWasmMemory();
+                }).catch(() => {});
+            } catch (_) {}
+        })();
+
+        function syncIsoDataToWasmMemory() {
+            if (!isoInitialized || !isoWasmMemory || isoWasmSynced) return;
+            const buf = isoWasmMemory.buffer;
+            new Float32Array(buf, 0x00000, isoElevGrid.length).set(isoElevGrid);
+            new Float32Array(buf, 0x05000, isoMoistGrid.length).set(isoMoistGrid);
+            new Float32Array(buf, 0x0A000, isoTileIsoX.length).set(isoTileIsoX);
+            new Float32Array(buf, 0x0F000, isoTileIsoY.length).set(isoTileIsoY);
+            new Float32Array(buf, 0x14000, isoTileExtrude.length).set(isoTileExtrude);
+            new Uint8Array(buf, 0x19000, isoTileBiomeId.length).set(isoTileBiomeId);
+            isoWasmSynced = true;
+        }
 
         function isoHash2D(x, y) {
             const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
@@ -4362,10 +4398,14 @@
             return { elevation, moisture };
         }
 
-        // Fast O(1) bilinear lookup from precomputed 71x71 grid (zero FBM at runtime)
         const _isoTerrainOut = { elevation: 0.32, moisture: 0.5 };
         function getIsoTerrainData(wx, wy) {
             if (!isoInitialized) initializeIsometricWorld();
+            if (isoWasmExports && isoWasmSynced) {
+                _isoTerrainOut.elevation = isoWasmExports.sample_elev(wx, wy);
+                _isoTerrainOut.moisture = isoWasmExports.sample_moist(wx, wy);
+                return _isoTerrainOut;
+            }
             const gx = Math.max(0, Math.min(ISO_GRID_COLS - 0.0001, wx / ISO_GRID_STEP));
             const gy = Math.max(0, Math.min(ISO_GRID_ROWS - 0.0001, wy / ISO_GRID_STEP));
             const c0 = gx | 0;
@@ -4398,6 +4438,11 @@
 
         const _isoPosOut = { x: 0, y: 0 };
         function worldToIso(wx, wy, elevation = 0.32, out = _isoPosOut) {
+            if (isoWasmExports) {
+                out.x = isoWasmExports.world_to_iso_x(wx, wy);
+                out.y = isoWasmExports.world_to_iso_y(wx, wy, elevation);
+                return out;
+            }
             const gx = wx / ISO_GRID_STEP;
             const gy = wy / ISO_GRID_STEP;
             const lift = elevation > 0.18 ? (elevation - 0.18) * ISO_ELEV_SCALE : 0;
@@ -4506,6 +4551,94 @@
             });
         }
 
+        // Pre-bake a 10x10 isometric tile sector onto an offscreen canvas with batched biome geometry!
+        function getOrBakeIsoSector(sRow, sCol) {
+            const sIdx = sRow * ISO_SECTOR_COLS + sCol;
+            let cached = isoTerrainSectors[sIdx];
+            if (cached) return cached;
+
+            const startRow = sRow * ISO_SECTOR_TILES;
+            const endRow = Math.min(ISO_GRID_ROWS - 1, startRow + ISO_SECTOR_TILES - 1);
+            const startCol = sCol * ISO_SECTOR_TILES;
+            const endCol = Math.min(ISO_GRID_COLS - 1, startCol + ISO_SECTOR_TILES - 1);
+
+            const halfW = ISO_TILE_W * 0.5;
+            const halfH = ISO_TILE_H * 0.5;
+
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            for (let r = startRow; r <= endRow; r++) {
+                const rowBase = r * ISO_GRID_COLS;
+                for (let c = startCol; c <= endCol; c++) {
+                    const tIdx = rowBase + c;
+                    const px = isoTileIsoX[tIdx];
+                    const py = isoTileIsoY[tIdx];
+                    const ext = isoTileExtrude[tIdx];
+                    if (px - halfW < minX) minX = px - halfW;
+                    if (px + halfW > maxX) maxX = px + halfW;
+                    if (py - halfH < minY) minY = py - halfH;
+                    if (py + halfH + ext > maxY) maxY = py + halfH + ext;
+                }
+            }
+
+            const pad = 2;
+            const w = Math.max(4, Math.ceil(maxX - minX + pad * 2));
+            const h = Math.max(4, Math.ceil(maxY - minY + pad * 2));
+            const offX = minX - pad;
+            const offY = minY - pad;
+
+            const sc = document.createElement('canvas');
+            sc.width = w;
+            sc.height = h;
+            const sctx = sc.getContext('2d');
+            sctx.translate(-offX, -offY);
+
+            // Render back-to-front inside the sector; adjacent sectors also render in back-to-front
+            // (sRow, sCol) order so overlapping cliff walls composite seamlessly!
+            for (let r = startRow; r <= endRow; r++) {
+                const rowBase = r * ISO_GRID_COLS;
+                for (let c = startCol; c <= endCol; c++) {
+                    const tIdx = rowBase + c;
+                    const px = isoTileIsoX[tIdx];
+                    const py = isoTileIsoY[tIdx];
+                    const biome = ISO_BIOME_LIST[isoTileBiomeId[tIdx]];
+                    const depthExtrude = isoTileExtrude[tIdx];
+
+                    if (depthExtrude > 0) {
+                        sctx.fillStyle = biome.sideDark;
+                        sctx.beginPath();
+                        sctx.moveTo(px - halfW, py);
+                        sctx.lineTo(px, py + halfH);
+                        sctx.lineTo(px, py + halfH + depthExtrude);
+                        sctx.lineTo(px - halfW, py + depthExtrude);
+                        sctx.closePath();
+                        sctx.fill();
+
+                        sctx.fillStyle = biome.sideLight;
+                        sctx.beginPath();
+                        sctx.moveTo(px + halfW, py);
+                        sctx.lineTo(px, py + halfH);
+                        sctx.lineTo(px, py + halfH + depthExtrude);
+                        sctx.lineTo(px + halfW, py + depthExtrude);
+                        sctx.closePath();
+                        sctx.fill();
+                    }
+
+                    sctx.fillStyle = biome.color;
+                    sctx.beginPath();
+                    sctx.moveTo(px, py - halfH);
+                    sctx.lineTo(px + halfW, py);
+                    sctx.lineTo(px, py + halfH);
+                    sctx.lineTo(px - halfW, py);
+                    sctx.closePath();
+                    sctx.fill();
+                }
+            }
+
+            cached = { canvas: sc, x: offX, y: offY, w, h };
+            isoTerrainSectors[sIdx] = cached;
+            return cached;
+        }
+
         function initializeIsometricWorld() {
             if (isoInitialized) return;
             isoInitialized = true;
@@ -4535,7 +4668,19 @@
                 for (let col = 0; col < ISO_GRID_COLS; col++) {
                     const wx = col * ISO_GRID_STEP;
                     const tIdx = row * ISO_GRID_COLS + col;
-                    const { elevation, moisture } = getIsoTerrainData(wx + ISO_GRID_STEP * 0.5, wy + ISO_GRID_STEP * 0.5);
+                    const gx = (wx + ISO_GRID_STEP * 0.5) / ISO_GRID_STEP;
+                    const gy = (wy + ISO_GRID_STEP * 0.5) / ISO_GRID_STEP;
+                    const c0 = gx | 0;
+                    const r0 = gy | 0;
+                    const fx = gx - c0;
+                    const fy = gy - r0;
+                    const i00 = r0 * ISO_VERT_COLS + c0;
+                    const w00 = (1 - fx) * (1 - fy);
+                    const w10 = fx * (1 - fy);
+                    const w01 = (1 - fx) * fy;
+                    const w11 = fx * fy;
+                    const elevation = isoElevGrid[i00] * w00 + isoElevGrid[i00 + 1] * w10 + isoElevGrid[i00 + ISO_VERT_COLS] * w01 + isoElevGrid[i00 + ISO_VERT_COLS + 1] * w11;
+                    const moisture = isoMoistGrid[i00] * w00 + isoMoistGrid[i00 + 1] * w10 + isoMoistGrid[i00 + ISO_VERT_COLS] * w01 + isoMoistGrid[i00 + ISO_VERT_COLS + 1] * w11;
                     const biome = getIsoBiome(elevation, moisture);
                     const lift = elevation > 0.18 ? (elevation - 0.18) * ISO_ELEV_SCALE : 0;
 
@@ -4547,7 +4692,10 @@
                 }
             }
 
-            // 3. Build spatial chunk grid for props (O(1) local lookup instead of scanning 1,000+ props per frame)
+            // Sync precomputed tables directly into Rust/WASM linear memory
+            syncIsoDataToWasmMemory();
+
+            // 3. Build spatial chunk grid for props
             isoPropChunks = Array.from({ length: ISO_CHUNK_COLS * ISO_CHUNK_ROWS }, () => []);
 
             const step = 110;
@@ -4583,7 +4731,7 @@
                 }
             }
 
-            // 4. Place 5 Shrines with cached screen coordinates
+            // 4. Place 5 Shrines
             const shrineTargets = [
                 { x: 950, y: 950 },
                 { x: 3250, y: 1050 },
@@ -4692,7 +4840,6 @@
             if (typeof r.isoZ !== 'number') r.isoZ = 0;
             if (typeof r.isoVz !== 'number') r.isoVz = 0;
 
-            // Screen-aligned isometric directional input
             let sx = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
             let sy = (moveDown ? 1 : 0) - (moveUp ? 1 : 0);
             let ix = sx + sy;
@@ -4750,7 +4897,7 @@
                 r.vy = 0;
             }
 
-            // Spatial-hash local prop collision (checks ~1-3 nearby chunks instead of all props)
+            // Spatial-hash local prop collision
             if (r.isoZ < 24 && isoPropChunks) {
                 const cc = Math.max(0, Math.min(ISO_CHUNK_COLS - 1, Math.floor(r.x / ISO_CHUNK_SIZE)));
                 const cr = Math.max(0, Math.min(ISO_CHUNK_ROWS - 1, Math.floor(r.y / ISO_CHUNK_SIZE)));
@@ -4862,7 +5009,6 @@
             isoCamera.x += (targetIso.x - canvas.width * 0.5 - isoCamera.x) * camLerp;
             isoCamera.y += (targetIso.y - canvas.height * 0.5 - isoCamera.y) * camLerp;
 
-            // Fast solid ocean backdrop (avoids per-frame gradient allocation)
             ctx.fillStyle = '#112a46';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -4874,7 +5020,7 @@
             ctx.save();
             ctx.translate(-camX, -camY);
 
-            // Determine visible isometric grid bounds
+            // Determine visible isometric grid & sector bounds
             const centerCol = (localRunner.x / ISO_GRID_STEP) | 0;
             const centerRow = (localRunner.y / ISO_GRID_STEP) | 0;
             const spanCols = Math.ceil(canvas.width / ISO_TILE_W) + 8;
@@ -4885,59 +5031,24 @@
             const minRow = Math.max(0, centerRow - spanRows);
             const maxRow = Math.min(ISO_GRID_ROWS - 1, centerRow + spanRows);
 
-            const halfW = ISO_TILE_W * 0.5;
-            const halfH = ISO_TILE_H * 0.5;
+            const minSCol = Math.max(0, (minCol / ISO_SECTOR_TILES) | 0);
+            const maxSCol = Math.min(ISO_SECTOR_COLS - 1, (maxCol / ISO_SECTOR_TILES) | 0);
+            const minSRow = Math.max(0, (minRow / ISO_SECTOR_TILES) | 0);
+            const maxSRow = Math.min(ISO_SECTOR_ROWS - 1, (maxRow / ISO_SECTOR_TILES) | 0);
 
-            // Back-to-front isometric diamond tile rendering using cached tile arrays
-            for (let row = minRow; row <= maxRow; row++) {
-                const rowBase = row * ISO_GRID_COLS;
-                for (let col = minCol; col <= maxCol; col++) {
-                    const tIdx = rowBase + col;
-                    const px = isoTileIsoX[tIdx];
-                    const py = isoTileIsoY[tIdx];
-
-                    if (px < camX - 80 || px > viewMaxX + 80 || py < camY - 110 || py > viewMaxY + 110) {
+            // Blit pre-baked 10x10 isometric geometry sectors (~4-9 drawImage calls instead of 1,800+ vector polygons!)
+            for (let sRow = minSRow; sRow <= maxSRow; sRow++) {
+                for (let sCol = minSCol; sCol <= maxSCol; sCol++) {
+                    const sector = getOrBakeIsoSector(sRow, sCol);
+                    if (sector.x + sector.w < camX || sector.x > viewMaxX ||
+                        sector.y + sector.h < camY || sector.y > viewMaxY) {
                         continue;
                     }
-
-                    const biome = ISO_BIOME_LIST[isoTileBiomeId[tIdx]];
-                    const depthExtrude = isoTileExtrude[tIdx];
-
-                    if (depthExtrude > 0) {
-                        // Left extruded cliff face
-                        ctx.fillStyle = biome.sideDark;
-                        ctx.beginPath();
-                        ctx.moveTo(px - halfW, py);
-                        ctx.lineTo(px, py + halfH);
-                        ctx.lineTo(px, py + halfH + depthExtrude);
-                        ctx.lineTo(px - halfW, py + depthExtrude);
-                        ctx.closePath();
-                        ctx.fill();
-
-                        // Right extruded cliff face
-                        ctx.fillStyle = biome.sideLight;
-                        ctx.beginPath();
-                        ctx.moveTo(px + halfW, py);
-                        ctx.lineTo(px, py + halfH);
-                        ctx.lineTo(px, py + halfH + depthExtrude);
-                        ctx.lineTo(px + halfW, py + depthExtrude);
-                        ctx.closePath();
-                        ctx.fill();
-                    }
-
-                    // Top isometric diamond face
-                    ctx.fillStyle = biome.color;
-                    ctx.beginPath();
-                    ctx.moveTo(px, py - halfH);
-                    ctx.lineTo(px + halfW, py);
-                    ctx.lineTo(px, py + halfH);
-                    ctx.lineTo(px - halfW, py);
-                    ctx.closePath();
-                    ctx.fill();
+                    ctx.drawImage(sector.canvas, sector.x, sector.y);
                 }
             }
 
-            // Shrines on isometric ground (using cached isoX/isoY)
+            // Shrines on isometric ground
             for (let i = 0; i < isoShrines.length; i++) {
                 const s = isoShrines[i];
                 if (s.isoX < camX - 90 || s.isoX > viewMaxX + 90 || s.isoY < camY - 90 || s.isoY > viewMaxY + 90) continue;
@@ -5005,7 +5116,7 @@
             }
             enqueueRunner(localRunner, getEffectivePlayerName(), true);
 
-            // In-place insertion sort on active slice (nearly sorted already -> O(N) & zero allocations)
+            // In-place insertion sort on active slice (O(N), zero allocations)
             for (let i = 1; i < isoRenderQueueLen; i++) {
                 const key = isoRenderQueue[i];
                 const keyDepth = key.depth;
