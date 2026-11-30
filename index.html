@@ -214,6 +214,7 @@
                     <option value="battle">Smash Battle</option>
                     <option value="tag">UI Tag</option>
                     <option value="adventure">Adventure</option>
+                    <option value="isometric">Isometric</option>
                 </select>
                 <button id="toggle-map-btn" title="Switch Arena Map: Canvas LMS, myUVU Portal, or Training Stage (Host Controlled)" class="px-2 py-0.5 rounded-full bg-white hover:bg-[#e8e8e8] border border-[#c7cdd1] text-[11px] font-bold text-canvas-text transition cursor-pointer">
                     👑 Map: Canvas LMS
@@ -1518,13 +1519,15 @@
             canvas: 'Canvas LMS',
             myuvu: 'myUVU Portal',
             training: 'Training Stage',
-            world: 'Open World'
+            world: 'Open World',
+            isometric: 'Isometric World'
         };
 
         const MATCH_MODE_LABELS = {
             battle: 'Smash Battle',
             tag: 'UI Tag',
-            adventure: 'Adventure'
+            adventure: 'Adventure',
+            isometric: 'Isometric'
         };
         const WORLD_REGION_NAMES = ['Canvas Courses', 'myUVU Portal', 'GitHub Campus', 'Aspire Learning', 'Class Directory'];
         const WORLD_REGION_COLORS = [
@@ -2302,7 +2305,7 @@
         }
 
         function isBattleMode() {
-            return matchMode === 'battle' || matchMode === 'adventure';
+            return matchMode === 'battle' || matchMode === 'adventure' || matchMode === 'isometric';
         }
 
         function setMatchMode(nextMode, fromHostSync = false) {
@@ -2336,6 +2339,9 @@
 
             if (matchMode === 'adventure' && arenaMap !== 'world') {
                 setArenaMap('world', fromHostSync);
+            }
+            if (matchMode === 'isometric' && arenaMap !== 'isometric') {
+                setArenaMap('isometric', fromHostSync);
             }
             updateHostControlsUI();
             updateHud();
@@ -2453,7 +2459,7 @@
                 showCanvasToast('Only the Room Host can change the Map');
                 return;
             }
-            const order = ['canvas', 'myuvu', 'training', 'world'];
+            const order = ['canvas', 'myuvu', 'training', 'world', 'isometric'];
             const next = order[(order.indexOf(arenaMap) + 1) % order.length];
             setArenaMap(next, false);
         });
@@ -2931,19 +2937,21 @@
             }
         }
 
-        function toNormalizedCoords(px, py, inWorld = arenaMap === 'world') {
-            const w = Math.max(1, inWorld ? worldWidth : canvas.width);
-            const h = Math.max(1, inWorld ? worldHeight : canvas.height);
+        function toNormalizedCoords(px, py, inWorld = arenaMap === 'world' || arenaMap === 'isometric') {
+            const w = Math.max(1, arenaMap === 'isometric' && inWorld ? ISO_WORLD_WIDTH : (inWorld ? worldWidth : canvas.width));
+            const h = Math.max(1, arenaMap === 'isometric' && inWorld ? ISO_WORLD_HEIGHT : (inWorld ? worldHeight : canvas.height));
             return {
                 nx: Number((px / w).toFixed(4)),
                 ny: Number((py / h).toFixed(4))
             };
         }
 
-        function fromNormalizedCoords(nx, ny, inWorld = arenaMap === 'world') {
+        function fromNormalizedCoords(nx, ny, inWorld = arenaMap === 'world' || arenaMap === 'isometric') {
+            const w = arenaMap === 'isometric' && inWorld ? ISO_WORLD_WIDTH : (inWorld ? worldWidth : canvas.width);
+            const h = arenaMap === 'isometric' && inWorld ? ISO_WORLD_HEIGHT : (inWorld ? worldHeight : canvas.height);
             return {
-                px: (nx ?? 0.3) * (inWorld ? worldWidth : canvas.width),
-                py: (ny ?? 0.1) * (inWorld ? worldHeight : canvas.height)
+                px: (nx ?? 0.3) * w,
+                py: (ny ?? 0.1) * h
             };
         }
 
@@ -3007,7 +3015,7 @@
                 return;
             }
 
-            const inWorld = arenaMap === 'world' && data.arenaMap === 'world';
+            const inWorld = (arenaMap === 'world' && data.arenaMap === 'world') || (arenaMap === 'isometric' && data.arenaMap === 'isometric');
             const screenPos = fromNormalizedCoords(data.nx, data.ny, inWorld);
             const screenGrapple = data.grappleActive
                 ? fromNormalizedCoords(data.gax, data.gay, inWorld)
@@ -4242,6 +4250,677 @@
         let worldUpdrafts = [];
         let worldBouncePads = [];
 
+        // =========================================================================
+        // 2.5D ISOMETRIC OPEN WORLD ENGINE (4200x4200 Procedural Island & Shrines)
+        // =========================================================================
+        const ISO_WORLD_WIDTH = 4200;
+        const ISO_WORLD_HEIGHT = 4200;
+        const ISO_GRID_STEP = 60;
+        const ISO_TILE_W = 68;
+        const ISO_TILE_H = 34;
+        const ISO_ELEV_SCALE = 56;
+
+        let isoInitialized = false;
+        const isoProps = [];
+        const isoShrines = [];
+        const isoParticles = [];
+        const isoCamera = { x: 0, y: 0 };
+        let isoMinimapCanvas = null;
+
+        function isoHash2D(x, y) {
+            const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+            return n - Math.floor(n);
+        }
+
+        function isoSmoothNoise(x, y) {
+            const ix = Math.floor(x);
+            const iy = Math.floor(y);
+            const fx = x - ix;
+            const fy = y - iy;
+            const ux = fx * fx * (3 - 2 * fx);
+            const uy = fy * fy * (3 - 2 * fy);
+            const a = isoHash2D(ix, iy);
+            const b = isoHash2D(ix + 1, iy);
+            const c = isoHash2D(ix, iy + 1);
+            const d = isoHash2D(ix + 1, iy + 1);
+            return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+        }
+
+        function isoFbm(x, y) {
+            let value = 0;
+            let amp = 0.5;
+            let freq = 1;
+            for (let i = 0; i < 4; i++) {
+                value += amp * isoSmoothNoise(x * freq, y * freq);
+                freq *= 2.02;
+                amp *= 0.5;
+            }
+            return value;
+        }
+
+        function getIsoTerrainData(wx, wy) {
+            const nx = (wx - ISO_WORLD_WIDTH / 2) / (ISO_WORLD_WIDTH / 2);
+            const ny = (wy - ISO_WORLD_HEIGHT / 2) / (ISO_WORLD_HEIGHT / 2);
+            const distFromCenter = Math.hypot(nx, ny);
+
+            const n1 = isoFbm(wx * 0.0012, wy * 0.0012);
+            const n2 = isoFbm(wx * 0.0035 + 11.4, wy * 0.0035 - 7.2);
+            let elevation = n1 * 0.75 + n2 * 0.25 - Math.pow(distFromCenter, 2.3) * 0.65 + 0.18;
+
+            const riverCurve = Math.sin(wy * 0.0018) * 520 + Math.cos(wx * 0.0015) * 280;
+            const distToRiver = Math.abs((wx - ISO_WORLD_WIDTH * 0.48) - riverCurve * 0.65);
+            if (distToRiver < 110 && elevation > 0.22 && elevation < 0.72) {
+                elevation -= (1 - distToRiver / 110) * 0.35;
+            }
+
+            const moisture = isoFbm(wx * 0.0015 + 42.1, wy * 0.0015 + 19.8) + ny * 0.18;
+            return { elevation, moisture };
+        }
+
+        function getIsoBiome(elevation, moisture) {
+            if (elevation < 0.20) return { name: 'Deep Ocean', color: '#163a5f', sideDark: '#0e2742', sideLight: '#133152', walkable: false, slow: 1.0 };
+            if (elevation < 0.27) return { name: 'Shallows & Lagoon', color: '#245c8a', sideDark: '#194366', sideLight: '#1f5078', walkable: true, slow: 0.68 };
+            if (elevation < 0.32) return { name: 'Golden Coast', color: '#e3c98b', sideDark: '#b39a62', sideLight: '#cbb176', walkable: true, slow: 0.92 };
+            if (elevation > 0.76) return { name: 'Snowcap Peaks', color: '#e2e8f0', sideDark: '#94a3b8', sideLight: '#cbd5e1', walkable: false, slow: 1.0 };
+            if (elevation > 0.66) return { name: 'Highland Crags', color: '#7c8594', sideDark: '#525966', sideLight: '#67707f', walkable: true, slow: 0.82 };
+            if (moisture < 0.36) return { name: 'Amber Dunes', color: '#d9a05b', sideDark: '#a67438', sideLight: '#bf8949', walkable: true, slow: 0.9 };
+            if (moisture > 0.64) return { name: 'Emerald Canopy', color: '#276749', sideDark: '#184530', sideLight: '#20563c', walkable: true, slow: 1.0 };
+            return { name: 'Sunlit Meadow', color: '#488f53', sideDark: '#2f6638', sideLight: '#3b7a45', walkable: true, slow: 1.0 };
+        }
+
+        function worldToIso(wx, wy, elevation = 0.32) {
+            const gx = wx / ISO_GRID_STEP;
+            const gy = wy / ISO_GRID_STEP;
+            const lift = Math.max(0, elevation - 0.18) * ISO_ELEV_SCALE;
+            return {
+                x: (gx - gy) * (ISO_TILE_W * 0.5),
+                y: (gx + gy) * (ISO_TILE_H * 0.5) - lift
+            };
+        }
+
+        function initializeIsometricWorld() {
+            if (isoInitialized) return;
+            isoInitialized = true;
+            isoProps.length = 0;
+            isoShrines.length = 0;
+            isoParticles.length = 0;
+
+            const step = 110;
+            for (let y = 180; y < ISO_WORLD_HEIGHT - 180; y += step) {
+                for (let x = 180; x < ISO_WORLD_WIDTH - 180; x += step) {
+                    const jx = x + (isoHash2D(x, y) - 0.5) * 80;
+                    const jy = y + (isoHash2D(y, x) - 0.5) * 80;
+                    const { elevation, moisture } = getIsoTerrainData(jx, jy);
+                    const biome = getIsoBiome(elevation, moisture);
+                    if (!biome.walkable || elevation < 0.31) continue;
+
+                    const r = isoHash2D(jx * 0.13, jy * 0.17);
+                    if (biome.name === 'Emerald Canopy' && r < 0.55) {
+                        isoProps.push({ type: 'pine', x: jx, y: jy, radius: 18, scale: 0.85 + r * 0.5, elevation });
+                    } else if (biome.name === 'Sunlit Meadow' && r < 0.24) {
+                        isoProps.push({ type: 'oak', x: jx, y: jy, radius: 16, scale: 0.9 + r * 0.4, elevation });
+                    } else if (biome.name === 'Amber Dunes' && r < 0.16) {
+                        isoProps.push({ type: 'cactus', x: jx, y: jy, radius: 10, scale: 0.8 + r * 0.5, elevation });
+                    } else if (biome.name === 'Highland Crags' && r < 0.35) {
+                        isoProps.push({ type: 'boulder', x: jx, y: jy, radius: 20, scale: 0.8 + r * 0.6, elevation });
+                    } else if (r > 0.82 && biome.name === 'Sunlit Meadow') {
+                        isoProps.push({ type: 'flowers', x: jx, y: jy, radius: 0, color: r > 0.91 ? '#f472b6' : '#facc15', elevation });
+                    }
+                }
+            }
+
+            const shrineTargets = [
+                { x: 950, y: 950 },
+                { x: 3250, y: 1050 },
+                { x: 1050, y: 3200 },
+                { x: 3200, y: 3150 },
+                { x: 2100, y: 1200 }
+            ];
+
+            shrineTargets.forEach((target, idx) => {
+                let sx = target.x;
+                let sy = target.y;
+                let selev = 0.42;
+                for (let r = 0; r < 600; r += 30) {
+                    let found = false;
+                    for (let a = 0; a < Math.PI * 2; a += 0.5) {
+                        const tx = target.x + Math.cos(a) * r;
+                        const ty = target.y + Math.sin(a) * r;
+                        const { elevation, moisture } = getIsoTerrainData(tx, ty);
+                        const b = getIsoBiome(elevation, moisture);
+                        if (b.walkable && elevation >= 0.32 && elevation <= 0.68) {
+                            sx = tx;
+                            sy = ty;
+                            selev = elevation;
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (found) break;
+                }
+                isoShrines.push({ id: idx, x: sx, y: sy, elevation: selev, activated: false, pulse: idx * 1.2 });
+            });
+
+            isoMinimapCanvas = document.createElement('canvas');
+            isoMinimapCanvas.width = 160;
+            isoMinimapCanvas.height = 160;
+            const mctx = isoMinimapCanvas.getContext('2d');
+            for (let my = 0; my < 160; my++) {
+                for (let mx = 0; mx < 160; mx++) {
+                    const wx = (mx / 160) * ISO_WORLD_WIDTH;
+                    const wy = (my / 160) * ISO_WORLD_HEIGHT;
+                    const { elevation, moisture } = getIsoTerrainData(wx, wy);
+                    mctx.fillStyle = getIsoBiome(elevation, moisture).color;
+                    mctx.fillRect(mx, my, 1, 1);
+                }
+            }
+        }
+
+        function findWalkableIsoSpawn(baseX, baseY) {
+            initializeIsometricWorld();
+            for (let r = 0; r < 800; r += 25) {
+                for (let a = 0; a < Math.PI * 2; a += 0.4) {
+                    const tx = Math.max(240, Math.min(ISO_WORLD_WIDTH - 240, baseX + Math.cos(a) * r));
+                    const ty = Math.max(240, Math.min(ISO_WORLD_HEIGHT - 240, baseY + Math.sin(a) * r));
+                    const { elevation, moisture } = getIsoTerrainData(tx, ty);
+                    const b = getIsoBiome(elevation, moisture);
+                    if (b.walkable && elevation >= 0.31) {
+                        return { x: tx, y: ty };
+                    }
+                }
+            }
+            return { x: ISO_WORLD_WIDTH / 2, y: ISO_WORLD_HEIGHT / 2 + 250 };
+        }
+
+        function stepIsometricRunner(r, dt, isBot = false) {
+            initializeIsometricWorld();
+            const fc = FIGHTER_CLASSES[r.fighterClass] || FIGHTER_CLASSES.vanguard;
+            const speedMult = fc.speedMult || 1.0;
+
+            let moveLeft = false;
+            let moveRight = false;
+            let moveUp = false;
+            let moveDown = false;
+            let wantJump = false;
+
+            if (!isBot) {
+                moveLeft = isActionDown('moveLeft') || padVirtualLeft;
+                moveRight = isActionDown('moveRight') || padVirtualRight;
+                moveUp = isActionDown('moveUp');
+                moveDown = isActionDown('moveDown') || padVirtualDown;
+                wantJump = isActionDown('jump') || padVirtualJumpHeld;
+            } else {
+                const dxToPlayer = localRunner.x - r.x;
+                const dyToPlayer = localRunner.y - r.y;
+                const dist = Math.hypot(dxToPlayer, dyToPlayer);
+                if (dist > 78) {
+                    if (dxToPlayer < -18) moveLeft = true;
+                    if (dxToPlayer > 18) moveRight = true;
+                    if (dyToPlayer < -18) moveUp = true;
+                    if (dyToPlayer > 18) moveDown = true;
+                }
+            }
+
+            if (r.dashCooldown > 0) r.dashCooldown -= dt;
+            if (r.dashTimer > 0) r.dashTimer -= dt;
+            if (r.attackTimer > 0) r.attackTimer -= dt;
+            if (r.attackCooldown > 0) r.attackCooldown -= dt;
+            if (r.specialCooldown > 0) r.specialCooldown -= dt;
+            if (r.hitFlashTimer > 0) r.hitFlashTimer -= dt;
+            if (r.hitstunTimer > 0) r.hitstunTimer -= dt;
+            if (r.invulnTimer > 0) r.invulnTimer -= dt;
+            if (r.parryWindow > 0) r.parryWindow -= dt;
+            if (r.respawnPlatformTimer > 0) r.respawnPlatformTimer -= dt;
+
+            if (typeof r.isoZ !== 'number') r.isoZ = 0;
+            if (typeof r.isoVz !== 'number') r.isoVz = 0;
+
+            // Screen-aligned isometric directional input (Up = north-west on grid, Right = north-east on grid)
+            let sx = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+            let sy = (moveDown ? 1 : 0) - (moveUp ? 1 : 0);
+            let ix = sx + sy;
+            let iy = sy - sx;
+            const len = Math.hypot(ix, iy);
+            if (len > 0) {
+                ix /= len;
+                iy /= len;
+                if (sx !== 0) r.facing = sx > 0 ? 1 : -1;
+            }
+
+            if (wantJump && r.isoZ <= 0.1) {
+                r.isoVz = 340;
+                r.grounded = false;
+            }
+
+            r.isoVz -= 980 * dt;
+            r.isoZ += r.isoVz * dt;
+            if (r.isoZ <= 0) {
+                r.isoZ = 0;
+                r.isoVz = 0;
+                r.grounded = true;
+            }
+
+            const terrain = getIsoTerrainData(r.x, r.y);
+            const biome = getIsoBiome(terrain.elevation, terrain.moisture);
+            const baseSpeed = 305 * speedMult * (biome.slow || 1.0) * (r.dashTimer > 0 ? 1.85 : 1.0);
+
+            if (r.hitstunTimer <= 0) {
+                const targetVx = ix * baseSpeed;
+                const targetVy = iy * baseSpeed;
+                const accel = Math.min(1, 14 * dt);
+                r.vx += (targetVx - r.vx) * accel;
+                r.vy += (targetVy - r.vy) * accel;
+            } else {
+                r.vx *= Math.pow(0.15, dt);
+                r.vy *= Math.pow(0.15, dt);
+            }
+
+            const nextX = Math.max(120, Math.min(ISO_WORLD_WIDTH - 120, r.x + r.vx * dt));
+            const nextY = Math.max(120, Math.min(ISO_WORLD_HEIGHT - 120, r.y + r.vy * dt));
+
+            const testX = getIsoTerrainData(nextX, r.y);
+            if (getIsoBiome(testX.elevation, testX.moisture).walkable || r.isoZ > 18) {
+                r.x = nextX;
+            } else {
+                r.vx = 0;
+            }
+
+            const testY = getIsoTerrainData(r.x, nextY);
+            if (getIsoBiome(testY.elevation, testY.moisture).walkable || r.isoZ > 18) {
+                r.y = nextY;
+            } else {
+                r.vy = 0;
+            }
+
+            // Prop collision on ground plane
+            if (r.isoZ < 24) {
+                for (const p of isoProps) {
+                    if (p.radius <= 0) continue;
+                    const dx = r.x - p.x;
+                    const dy = r.y - p.y;
+                    const dist = Math.hypot(dx, dy);
+                    const minDist = 14 + p.radius * 0.65;
+                    if (dist < minDist && dist > 0.001) {
+                        const push = minDist - dist;
+                        r.x += (dx / dist) * push;
+                        r.y += (dy / dist) * push;
+                    }
+                }
+            }
+
+            const moveSpd = Math.hypot(r.vx, r.vy);
+            if (moveSpd > 25 && r.grounded) {
+                r.walkCycle = (r.walkCycle || 0) + dt * (moveSpd * 0.045);
+            } else {
+                r.walkCycle = 0;
+            }
+            r.scaleX += (1 - r.scaleX) * Math.min(1, 16 * dt);
+            r.scaleY += (1 - r.scaleY) * Math.min(1, 16 * dt);
+
+            if (!isBot) {
+                for (const s of isoShrines) {
+                    s.pulse += dt * 3;
+                    if (!s.activated && Math.hypot(r.x - s.x, r.y - s.y) < 58) {
+                        s.activated = true;
+                        screenShakeTimer = 0.16;
+                        screenShakeIntensity = 5;
+                        const unlocked = isoShrines.filter(sh => sh.activated).length;
+                        showCanvasToast(`Isometric Shrine Activated (${unlocked} / ${isoShrines.length})!`);
+                        for (let i = 0; i < 22; i++) {
+                            const a = (i / 22) * Math.PI * 2;
+                            isoParticles.push({
+                                x: s.x,
+                                y: s.y,
+                                vx: Math.cos(a) * 130,
+                                vy: Math.sin(a) * 130,
+                                life: 0.75,
+                                maxLife: 0.75,
+                                color: '#38bdf8',
+                                size: 4.5
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        function drawIsoProp(p, isoPos) {
+            ctx.save();
+            ctx.translate(isoPos.x, isoPos.y);
+            ctx.scale(p.scale || 1, p.scale || 1);
+
+            if (p.type === 'flowers') {
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(0, 0, 3, 0, Math.PI * 2);
+                ctx.arc(7, 3, 2.5, 0, Math.PI * 2);
+                ctx.arc(-5, 4, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+                return;
+            }
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+            ctx.beginPath();
+            ctx.ellipse(0, 4, (p.radius || 14) * 1.15, (p.radius || 14) * 0.55, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (p.type === 'pine') {
+                ctx.fillStyle = '#4a3525';
+                ctx.fillRect(-4, -12, 8, 16);
+                ctx.fillStyle = '#14532d';
+                ctx.beginPath();
+                ctx.moveTo(0, -54);
+                ctx.lineTo(-22, -14);
+                ctx.lineTo(22, -14);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#166534';
+                ctx.beginPath();
+                ctx.moveTo(0, -66);
+                ctx.lineTo(-17, -30);
+                ctx.lineTo(17, -30);
+                ctx.closePath();
+                ctx.fill();
+            } else if (p.type === 'oak') {
+                ctx.fillStyle = '#5c4033';
+                ctx.fillRect(-5, -16, 10, 20);
+                ctx.fillStyle = '#15803d';
+                ctx.beginPath();
+                ctx.arc(0, -30, 24, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#22c55e';
+                ctx.beginPath();
+                ctx.arc(-6, -35, 15, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (p.type === 'cactus') {
+                ctx.fillStyle = '#15803d';
+                ctx.beginPath();
+                ctx.roundRect(-5, -30, 10, 32, 5);
+                ctx.roundRect(-13, -22, 8, 5, 2);
+                ctx.roundRect(-13, -27, 4, 10, 2);
+                ctx.roundRect(5, -18, 8, 5, 2);
+                ctx.roundRect(9, -24, 4, 11, 2);
+                ctx.fill();
+            } else if (p.type === 'boulder') {
+                ctx.fillStyle = '#64748b';
+                ctx.beginPath();
+                ctx.arc(0, -8, 18, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#94a3b8';
+                ctx.beginPath();
+                ctx.arc(-5, -12, 10, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawIsometricWorldAndEntities(dt) {
+            initializeIsometricWorld();
+
+            const playerTerrain = getIsoTerrainData(localRunner.x, localRunner.y);
+            const playerBiome = getIsoBiome(playerTerrain.elevation, playerTerrain.moisture);
+            const targetIso = worldToIso(localRunner.x, localRunner.y, playerTerrain.elevation);
+
+            isoCamera.x += (targetIso.x - canvas.width / 2 - isoCamera.x) * Math.min(1, 8 * dt);
+            isoCamera.y += (targetIso.y - canvas.height / 2 - isoCamera.y) * Math.min(1, 8 * dt);
+
+            // Sky / ocean backdrop
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            bgGrad.addColorStop(0, '#0b172a');
+            bgGrad.addColorStop(1, '#163a5f');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            ctx.translate(-isoCamera.x, -isoCamera.y);
+
+            // Determine visible isometric grid bounds
+            const centerCol = Math.floor(localRunner.x / ISO_GRID_STEP);
+            const centerRow = Math.floor(localRunner.y / ISO_GRID_STEP);
+            const spanCols = Math.ceil(canvas.width / ISO_TILE_W) + 8;
+            const spanRows = Math.ceil(canvas.height / ISO_TILE_H) + 8;
+
+            const minCol = Math.max(0, centerCol - spanCols);
+            const maxCol = Math.min(Math.floor(ISO_WORLD_WIDTH / ISO_GRID_STEP) - 1, centerCol + spanCols);
+            const minRow = Math.max(0, centerRow - spanRows);
+            const maxRow = Math.min(Math.floor(ISO_WORLD_HEIGHT / ISO_GRID_STEP) - 1, centerRow + spanRows);
+
+            const halfW = ISO_TILE_W * 0.5;
+            const halfH = ISO_TILE_H * 0.5;
+
+            // Back-to-front isometric diamond tile rendering with extruded terrain walls
+            for (let row = minRow; row <= maxRow; row++) {
+                for (let col = minCol; col <= maxCol; col++) {
+                    const wx = col * ISO_GRID_STEP;
+                    const wy = row * ISO_GRID_STEP;
+                    const { elevation, moisture } = getIsoTerrainData(wx + ISO_GRID_STEP * 0.5, wy + ISO_GRID_STEP * 0.5);
+                    const biome = getIsoBiome(elevation, moisture);
+                    const p = worldToIso(wx, wy, elevation);
+
+                    if (p.x < isoCamera.x - 90 || p.x > isoCamera.x + canvas.width + 90 ||
+                        p.y < isoCamera.y - 120 || p.y > isoCamera.y + canvas.height + 120) {
+                        continue;
+                    }
+
+                    const depthExtrude = elevation >= 0.20 ? Math.max(6, (elevation - 0.16) * 44) : 0;
+
+                    if (depthExtrude > 0) {
+                        // Left extruded cliff face
+                        ctx.fillStyle = biome.sideDark;
+                        ctx.beginPath();
+                        ctx.moveTo(p.x - halfW, p.y);
+                        ctx.lineTo(p.x, p.y + halfH);
+                        ctx.lineTo(p.x, p.y + halfH + depthExtrude);
+                        ctx.lineTo(p.x - halfW, p.y + depthExtrude);
+                        ctx.closePath();
+                        ctx.fill();
+
+                        // Right extruded cliff face
+                        ctx.fillStyle = biome.sideLight;
+                        ctx.beginPath();
+                        ctx.moveTo(p.x + halfW, p.y);
+                        ctx.lineTo(p.x, p.y + halfH);
+                        ctx.lineTo(p.x, p.y + halfH + depthExtrude);
+                        ctx.lineTo(p.x + halfW, p.y + depthExtrude);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+
+                    // Top isometric diamond face
+                    ctx.fillStyle = biome.color;
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y - halfH);
+                    ctx.lineTo(p.x + halfW, p.y);
+                    ctx.lineTo(p.x, p.y + halfH);
+                    ctx.lineTo(p.x - halfW, p.y);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+                    ctx.lineWidth = 0.75;
+                    ctx.stroke();
+                }
+            }
+
+            // Shrines on isometric ground
+            for (const s of isoShrines) {
+                const sp = worldToIso(s.x, s.y, s.elevation);
+                if (sp.x < isoCamera.x - 100 || sp.x > isoCamera.x + canvas.width + 100 ||
+                    sp.y < isoCamera.y - 100 || sp.y > isoCamera.y + canvas.height + 100) continue;
+
+                ctx.save();
+                ctx.translate(sp.x, sp.y);
+                ctx.scale(1, 0.55);
+                ctx.beginPath();
+                ctx.arc(0, 0, 38 + Math.sin(s.pulse) * 4, 0, Math.PI * 2);
+                ctx.strokeStyle = s.activated ? 'rgba(56, 189, 248, 0.85)' : 'rgba(250, 204, 21, 0.65)';
+                ctx.lineWidth = 3.5;
+                ctx.stroke();
+
+                ctx.fillStyle = '#334155';
+                ctx.beginPath();
+                ctx.arc(0, 0, 18, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = s.activated ? '#38bdf8' : '#facc15';
+                ctx.beginPath();
+                ctx.arc(0, 0, 8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Depth-sort props + runners by isometric painter's order (wx + wy)
+            const isoRenderables = [];
+            for (const p of isoProps) {
+                const ip = worldToIso(p.x, p.y, p.elevation);
+                if (ip.x < isoCamera.x - 90 || ip.x > isoCamera.x + canvas.width + 90 ||
+                    ip.y < isoCamera.y - 90 || ip.y > isoCamera.y + canvas.height + 90) continue;
+                isoRenderables.push({ kind: 'prop', depth: p.x + p.y, data: p, isoPos: ip });
+            }
+
+            const pushRunnerRenderable = (runner, label, isLocal) => {
+                const tData = getIsoTerrainData(runner.x, runner.y);
+                const ip = worldToIso(runner.x, runner.y, tData.elevation);
+                isoRenderables.push({
+                    kind: 'runner',
+                    depth: runner.x + runner.y,
+                    runner,
+                    label,
+                    isLocal,
+                    isoPos: ip
+                });
+            };
+
+            for (const rp of remotePlayers.values()) {
+                pushRunnerRenderable(rp, rp.label || 'Fighter', false);
+            }
+            const activeBotsIso = getActiveBots();
+            activeBotsIso.forEach((bot, idx) => {
+                const label = bot.isDummy ? `Dummy ${idx + 1}` : `CPU ${idx + 1}`;
+                pushRunnerRenderable(bot, label, false);
+            });
+            pushRunnerRenderable(localRunner, getEffectivePlayerName(), true);
+
+            isoRenderables.sort((a, b) => a.depth - b.depth);
+
+            for (const item of isoRenderables) {
+                if (item.kind === 'prop') {
+                    drawIsoProp(item.data, item.isoPos);
+                } else {
+                    const r = item.runner;
+                    const origX = r.x;
+                    const origY = r.y;
+                    const zHop = r.isoZ || 0;
+
+                    // Ground shadow on isometric surface
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+                    ctx.beginPath();
+                    ctx.ellipse(item.isoPos.x, item.isoPos.y + 2, 11, 5.5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Temporarily project runner (x, y) to isometric screen coordinates for drawRunner
+                    r.x = item.isoPos.x - r.w / 2;
+                    r.y = item.isoPos.y - r.h - zHop;
+                    drawRunner(r, item.label, item.isLocal);
+                    r.x = origX;
+                    r.y = origY;
+                }
+            }
+
+            // Ambient + Shrine particles
+            if (Math.random() < 0.3 && isoParticles.length < 75) {
+                const px = localRunner.x + (Math.random() - 0.5) * 900;
+                const py = localRunner.y + (Math.random() - 0.5) * 900;
+                const pt = getIsoTerrainData(px, py);
+                const pb = getIsoBiome(pt.elevation, pt.moisture);
+                if (pb.name === 'Emerald Canopy' || pb.name === 'Sunlit Meadow') {
+                    isoParticles.push({ x: px, y: py, vx: 16, vy: -12, life: 2.2, maxLife: 2.2, color: '#fef08a', size: 2.5 });
+                } else if (pb.name === 'Amber Dunes') {
+                    isoParticles.push({ x: px, y: py, vx: 48, vy: 12, life: 1.4, maxLife: 1.4, color: '#fde68a', size: 2 });
+                }
+            }
+
+            for (let i = isoParticles.length - 1; i >= 0; i--) {
+                const pt = isoParticles[i];
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) {
+                    isoParticles.splice(i, 1);
+                    continue;
+                }
+                const ptData = getIsoTerrainData(pt.x, pt.y);
+                const pp = worldToIso(pt.x, pt.y, ptData.elevation);
+                ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pp.x, pp.y - 10, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.restore();
+
+            // Isometric HUD badge (Biome, Coordinates, Shrines)
+            const activatedShrines = isoShrines.filter(s => s.activated).length;
+            ctx.save();
+            ctx.fillStyle = 'rgba(10, 15, 28, 0.84)';
+            ctx.strokeStyle = 'rgba(199, 205, 209, 0.35)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(16, 14, 345, 32, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = '700 11px Lato, sans-serif';
+            ctx.fillStyle = '#f8fafc';
+            ctx.textAlign = 'left';
+            const relX = Math.round(localRunner.x - ISO_WORLD_WIDTH / 2);
+            const relY = Math.round(localRunner.y - ISO_WORLD_HEIGHT / 2);
+            ctx.fillText(`🧭 ${playerBiome.name}   |   X: ${relX}, Y: ${relY}   |   Shrines: ${activatedShrines}/${isoShrines.length}`, 28, 34);
+            ctx.restore();
+
+            // Corner Isometric Minimap
+            if (isoMinimapCanvas) {
+                const size = 136;
+                const mx = canvas.width - size - 16;
+                const my = 14;
+                ctx.save();
+                ctx.fillStyle = 'rgba(10, 15, 28, 0.86)';
+                ctx.strokeStyle = 'rgba(199, 205, 209, 0.4)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.roundRect(mx - 6, my - 6, size + 12, size + 24, 12);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.font = '700 9px Lato, sans-serif';
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText('ISOMETRIC ISLAND', mx, my + 5);
+
+                ctx.drawImage(isoMinimapCanvas, mx, my + 12, size, size);
+
+                for (const s of isoShrines) {
+                    ctx.fillStyle = s.activated ? '#38bdf8' : '#facc15';
+                    ctx.beginPath();
+                    ctx.arc(mx + (s.x / ISO_WORLD_WIDTH) * size, my + 12 + (s.y / ISO_WORLD_HEIGHT) * size, 3.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                const px = mx + (localRunner.x / ISO_WORLD_WIDTH) * size;
+                const py = my + 12 + (localRunner.y / ISO_WORLD_HEIGHT) * size;
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(px, py, 3.8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
         function initializeOpenWorld() {
             worldWidth = Math.round(canvas.width * WORLD_WIDTH_VIEWPORTS);
             worldHeight = Math.round(canvas.height * WORLD_HEIGHT_VIEWPORTS);
@@ -4860,6 +5539,13 @@
             const vh = window.innerHeight;
             const vw = window.innerWidth;
 
+            if (arenaMap === 'isometric') {
+                initializeIsometricWorld();
+                platforms = [];
+                solidWalls = [];
+                return;
+            }
+
             if (arenaMap === 'world') {
                 if (worldWidth !== Math.round(canvas.width * WORLD_WIDTH_VIEWPORTS) || worldHeight !== Math.round(canvas.height * WORLD_HEIGHT_VIEWPORTS)) {
                     initializeOpenWorld();
@@ -4957,7 +5643,17 @@
             scanDomPlatforms();
             const spawnOffset = (hashString(localPlayerId) % 5) * 65;
             localRunner.x = Math.min(canvas.width * 0.25 + spawnOffset, canvas.width - 100);
-            if (arenaMap === 'world') {
+            if (arenaMap === 'isometric') {
+                const isoSpawn = findWalkableIsoSpawn(ISO_WORLD_WIDTH / 2 + spawnOffset, ISO_WORLD_HEIGHT / 2 + 250);
+                localRunner.x = isoSpawn.x;
+                localRunner.y = isoSpawn.y;
+                localRunner.isoZ = 0;
+                localRunner.isoVz = 0;
+                const tData = getIsoTerrainData(localRunner.x, localRunner.y);
+                const startIso = worldToIso(localRunner.x, localRunner.y, tData.elevation);
+                isoCamera.x = startIso.x - canvas.width / 2;
+                isoCamera.y = startIso.y - canvas.height / 2;
+            } else if (arenaMap === 'world') {
                 localRunner.x = canvas.width * 0.25 + spawnOffset;
                 localRunner.y = worldFloorY - canvas.height * 0.16 - localRunner.h;
             } else {
@@ -4973,8 +5669,16 @@
             localRunner.comboDamage = 0;
 
             cpuBots.forEach((bot, i) => {
-                bot.x = Math.min(canvas.width * (0.45 + i * 0.16), canvas.width - 80);
-                bot.y = arenaMap === 'world' ? worldFloorY - canvas.height * 0.16 - bot.h : 48;
+                if (arenaMap === 'isometric') {
+                    const bSpawn = findWalkableIsoSpawn(ISO_WORLD_WIDTH / 2 + (i + 1) * 95, ISO_WORLD_HEIGHT / 2 + 220);
+                    bot.x = bSpawn.x;
+                    bot.y = bSpawn.y;
+                    bot.isoZ = 0;
+                    bot.isoVz = 0;
+                } else {
+                    bot.x = Math.min(canvas.width * (0.45 + i * 0.16), canvas.width - 80);
+                    bot.y = arenaMap === 'world' ? worldFloorY - canvas.height * 0.16 - bot.h : 48;
+                }
                 bot.vx = 0;
                 bot.vy = 0;
                 bot.grapple.active = false;
@@ -6572,45 +7276,65 @@
             pollXboxController();
 
             if (hitstopTimer <= 0) {
-                stepRunner(localRunner, dt, false);
+                if (arenaMap === 'isometric') {
+                    stepIsometricRunner(localRunner, dt, false);
+                    const activeBots = getActiveBots();
+                    for (const bot of activeBots) {
+                        stepIsometricRunner(bot, dt, true);
+                    }
+                    interpolateRemotePlayers(dt);
+                    resolveFighterPushboxes(dt);
+                    handleMultiPlayerTagLogic(dt);
+                    handleFightingLogic();
+                } else {
+                    stepRunner(localRunner, dt, false);
 
-                const activeBots = getActiveBots();
-                for (const bot of activeBots) {
-                    stepRunner(bot, dt, true);
+                    const activeBots = getActiveBots();
+                    for (const bot of activeBots) {
+                        stepRunner(bot, dt, true);
+                    }
+
+                    interpolateRemotePlayers(dt);
+                    resolveFighterPushboxes(dt);
+                    handleMultiPlayerTagLogic(dt);
+                    handleFightingLogic();
+                    updateProjectiles(dt);
                 }
-
-                interpolateRemotePlayers(dt);
-                resolveFighterPushboxes(dt);
-                handleMultiPlayerTagLogic(dt);
-                handleFightingLogic();
-                updateProjectiles(dt);
             }
             if (updateMapCamera()) scanDomPlatforms();
 
-            if (arenaMap === 'world') {
-                followOpenWorldCamera();
-                updateAdventureProgress();
-                ctx.save();
-                ctx.translate(-worldCameraX, -worldCameraY);
-                drawOpenWorld();
+            if (arenaMap === 'isometric') {
+                drawIsometricWorldAndEntities(dt);
+                updateShockwaves(dt);
+                updateGroundSlams(dt);
+                updateBlastExplosions(dt);
+                updateParticles(dt);
+            } else {
+                if (arenaMap === 'world') {
+                    followOpenWorldCamera();
+                    updateAdventureProgress();
+                    ctx.save();
+                    ctx.translate(-worldCameraX, -worldCameraY);
+                    drawOpenWorld();
+                }
+
+                for (const rp of remotePlayers.values()) {
+                    drawRunner(rp, rp.label || 'Fighter', false);
+                }
+                const activeBotsDraw = getActiveBots();
+                activeBotsDraw.forEach((bot, idx) => {
+                    const label = bot.isDummy ? `Dummy ${idx + 1}` : `CPU ${idx + 1}`;
+                    drawRunner(bot, label, false);
+                });
+                drawRunner(localRunner, getEffectivePlayerName(), true);
+
+                updateShockwaves(dt);
+                updateGroundSlams(dt);
+                updateBlastExplosions(dt);
+                updateParticles(dt);
+
+                if (arenaMap === 'world') ctx.restore();
             }
-
-            for (const rp of remotePlayers.values()) {
-                drawRunner(rp, rp.label || 'Fighter', false);
-            }
-            const activeBotsDraw = getActiveBots();
-            activeBotsDraw.forEach((bot, idx) => {
-                const label = bot.isDummy ? `Dummy ${idx + 1}` : `CPU ${idx + 1}`;
-                drawRunner(bot, label, false);
-            });
-            drawRunner(localRunner, getEffectivePlayerName(), true);
-
-            updateShockwaves(dt);
-            updateGroundSlams(dt);
-            updateBlastExplosions(dt);
-            updateParticles(dt);
-
-            if (arenaMap === 'world') ctx.restore();
             if (screenShakeTimer > 0) {
                 ctx.restore();
             }
