@@ -1528,14 +1528,14 @@
         };
         const WORLD_REGION_NAMES = ['Canvas Courses', 'myUVU Portal', 'GitHub Campus', 'Aspire Learning', 'Class Directory'];
         const WORLD_REGION_COLORS = [
-            { page: '#f4f6f8', header: '#ffffff', panel: '#ffffff', border: '#c7cdd1', accent: '#d33b3b', secondary: '#1c5c43', text: '#2d3b45', muted: '#71808a', dark: false },
-            { page: '#f3f7f4', header: '#ffffff', panel: '#ffffff', border: '#d5e0d9', accent: '#00843d', secondary: '#123e2d', text: '#263b30', muted: '#6d7e73', dark: false },
-            { page: '#0d1117', header: '#161b22', panel: '#161b22', border: '#30363d', accent: '#58a6ff', secondary: '#3fb950', text: '#e6edf3', muted: '#8b949e', dark: true },
-            { page: '#f2f5fa', header: '#263652', panel: '#ffffff', border: '#d9e1eb', accent: '#20a6a6', secondary: '#f0a838', text: '#26364c', muted: '#718096', dark: false },
-            { page: '#f0f2f5', header: '#ffffff', panel: '#ffffff', border: '#d6dbe2', accent: '#6558c8', secondary: '#ed9b42', text: '#303847', muted: '#788292', dark: false }
+            { page: '#eef2f6', header: '#ffffff', panel: '#ffffff', border: '#c7cdd1', accent: '#d33b3b', secondary: '#1c5c43', text: '#2d3b45', muted: '#71808a', dark: false, skyTop: '#dbe7f3', skyBot: '#eef2f6', haze: 'rgba(28,92,67,0.05)' },
+            { page: '#eaf3ec', header: '#ffffff', panel: '#ffffff', border: '#d5e0d9', accent: '#00843d', secondary: '#123e2d', text: '#263b30', muted: '#6d7e73', dark: false, skyTop: '#d4eadb', skyBot: '#eaf3ec', haze: 'rgba(0,132,61,0.06)' },
+            { page: '#0d1117', header: '#161b22', panel: '#161b22', border: '#30363d', accent: '#58a6ff', secondary: '#3fb950', text: '#e6edf3', muted: '#8b949e', dark: true, skyTop: '#0a0e14', skyBot: '#121820', haze: 'rgba(88,166,255,0.08)' },
+            { page: '#e8eef8', header: '#263652', panel: '#ffffff', border: '#d9e1eb', accent: '#20a6a6', secondary: '#f0a838', text: '#26364c', muted: '#718096', dark: false, skyTop: '#d4e4f5', skyBot: '#e8eef8', haze: 'rgba(32,166,166,0.06)' },
+            { page: '#eceaf5', header: '#ffffff', panel: '#ffffff', border: '#d6dbe2', accent: '#6558c8', secondary: '#ed9b42', text: '#303847', muted: '#788292', dark: false, skyTop: '#ddd8f0', skyBot: '#eceaf5', haze: 'rgba(101,88,200,0.07)' }
         ];
-        const WORLD_WIDTH_VIEWPORTS = 25;
-        const WORLD_HEIGHT_VIEWPORTS = 8;
+        const WORLD_WIDTH_VIEWPORTS = 42;
+        const WORLD_HEIGHT_VIEWPORTS = 14;
         const ADVENTURE_FRAGMENT_GOAL = 5;
         const WORLD_REGION_VISITS_GOAL = WORLD_REGION_NAMES.length;
 
@@ -4288,7 +4288,7 @@
                 }
             }
 
-            const pitch = canvas.width * 0.34;
+            const pitch = canvas.width * 0.28;
             const tierCount = Math.floor((startY - canvas.height * 0.14) / rowGap);
             const columnCount = Math.ceil(worldWidth / pitch);
             for (let tier = 1; tier <= tierCount; tier++) {
@@ -4420,8 +4420,45 @@
                 const colors = WORLD_REGION_COLORS[region];
                 if (x + regionWidth < visibleLeft || x > visibleRight) continue;
 
-                ctx.fillStyle = colors.page;
+                // Soft vertical sky gradient for immersion
+                const sky = ctx.createLinearGradient(0, Math.max(0, worldCameraY - 40), 0, Math.min(worldHeight, worldCameraY + canvas.height + 40));
+                sky.addColorStop(0, colors.skyTop || colors.page);
+                sky.addColorStop(0.55, colors.skyBot || colors.page);
+                sky.addColorStop(1, colors.page);
+                ctx.fillStyle = sky;
                 ctx.fillRect(x, 0, regionWidth, worldHeight);
+
+                // Subtle atmospheric haze
+                ctx.fillStyle = colors.haze || 'rgba(0,0,0,0.03)';
+                ctx.fillRect(x, 0, regionWidth, worldHeight);
+
+                // Soft far-layer silhouettes for depth
+                ctx.save();
+                ctx.globalAlpha = colors.dark ? 0.18 : 0.08;
+                ctx.fillStyle = colors.dark ? '#58a6ff' : colors.accent;
+                for (let s = 0; s < 7; s++) {
+                    const sx = x + regionWidth * (0.08 + s * 0.13);
+                    const sh = canvas.height * (0.18 + ((region + s) % 4) * 0.07);
+                    const sw = regionWidth * (0.05 + (s % 3) * 0.02);
+                    ctx.fillRect(sx, worldFloorY - sh - canvas.height * 0.05, sw, sh);
+                }
+                ctx.restore();
+
+                // Gentle floating dust particles in the visible band
+                ctx.save();
+                ctx.globalAlpha = colors.dark ? 0.22 : 0.14;
+                const seed = region * 97;
+                for (let p = 0; p < 18; p++) {
+                    const px = x + ((seed * (p + 3) * 13) % Math.max(1, Math.floor(regionWidth)));
+                    const py = ((seed * (p + 5) * 29) % Math.max(1, Math.floor(worldHeight)));
+                    if (py < worldCameraY - 40 || py > worldCameraY + canvas.height + 40) continue;
+                    if (px < visibleLeft || px > visibleRight) continue;
+                    ctx.fillStyle = colors.dark ? '#93c5fd' : colors.accent;
+                    ctx.beginPath();
+                    ctx.arc(px, py, 1.2 + (p % 3) * 0.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
 
                 for (let page = firstPage; page <= lastPage; page++) {
                     const pageY = page * canvas.height;
@@ -4560,42 +4597,72 @@
                 if (platform.x + platform.w < visibleLeft || platform.x > visibleRight ||
                     platform.y + platform.h < worldCameraY - 80 || platform.y > worldCameraY + canvas.height + 80) continue;
                 ctx.save();
-                ctx.shadowColor = 'rgba(20, 32, 48, 0.2)';
-                ctx.shadowBlur = 8;
-                ctx.shadowOffsetY = 3;
-                ctx.fillStyle = platform.color || '#ffffff';
+                // Soft drop shadow
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
                 ctx.beginPath();
-                ctx.roundRect(platform.x, platform.y, platform.w, platform.h, platform.type === 'world-ground' ? 4 : 7);
+                ctx.roundRect(platform.x + 2, platform.y + 4, platform.w, platform.h, platform.type === 'world-ground' ? 5 : 8);
                 ctx.fill();
-                ctx.shadowColor = 'transparent';
+                // Main body with subtle gradient
+                const pg = ctx.createLinearGradient(platform.x, platform.y, platform.x, platform.y + platform.h + 2);
+                pg.addColorStop(0, platform.color || '#ffffff');
+                pg.addColorStop(1, platform.type === 'world-ground' ? '#e8eef2' : '#f1f5f9');
+                ctx.fillStyle = pg;
+                ctx.beginPath();
+                ctx.roundRect(platform.x, platform.y, platform.w, platform.h, platform.type === 'world-ground' ? 5 : 8);
+                ctx.fill();
+                // Accent top edge highlight
                 ctx.fillStyle = platform.accent || '#6558c8';
-                ctx.fillRect(platform.x + 5, platform.y, Math.max(0, platform.w - 10), 4);
+                ctx.globalAlpha = 0.95;
+                ctx.fillRect(platform.x + 6, platform.y, Math.max(0, platform.w - 12), 3.5);
+                ctx.globalAlpha = 0.35;
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(platform.x + 6, platform.y + 3.5, Math.max(0, platform.w - 12), 1.5);
+                ctx.globalAlpha = 1;
+                // Soft underside line
+                ctx.strokeStyle = 'rgba(45, 59, 69, 0.12)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(platform.x + 8, platform.y + platform.h - 0.5);
+                ctx.lineTo(platform.x + platform.w - 8, platform.y + platform.h - 0.5);
+                ctx.stroke();
                 ctx.restore();
             }
 
             for (const landmark of worldLandmarks) {
                 if (landmark.x < visibleLeft || landmark.x > visibleRight) continue;
                 const isHelpDesk = landmark === worldLandmarks[worldLandmarks.length - 1];
+                ctx.save();
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.12)';
+                ctx.beginPath();
+                ctx.roundRect(landmark.x - 40, landmark.y - 60, 84, 51, 10);
+                ctx.fill();
                 ctx.fillStyle = '#ffffff';
                 ctx.beginPath();
-                ctx.roundRect(landmark.x - 42, landmark.y - 64, 84, 51, 8);
+                ctx.roundRect(landmark.x - 42, landmark.y - 64, 84, 51, 10);
                 ctx.fill();
                 ctx.strokeStyle = landmark.color;
-                ctx.lineWidth = 3;
+                ctx.lineWidth = 2.5;
                 ctx.stroke();
                 ctx.fillStyle = landmark.color;
-                ctx.fillRect(landmark.x - 32, landmark.y - 53, 64, 6);
-                ctx.fillStyle = '#d9e2ec';
-                ctx.fillRect(landmark.x - 30, landmark.y - 39, 43, 4);
-                ctx.fillRect(landmark.x - 30, landmark.y - 30, 54, 4);
+                ctx.fillRect(landmark.x - 32, landmark.y - 53, 64, 5);
+                ctx.fillStyle = '#e8eef4';
+                ctx.fillRect(landmark.x - 30, landmark.y - 39, 43, 3.5);
+                ctx.fillRect(landmark.x - 30, landmark.y - 30, 54, 3.5);
                 ctx.fillStyle = landmark.color;
                 ctx.beginPath();
-                ctx.roundRect(landmark.x - 29, landmark.y - 13, 58, 17, 5);
+                ctx.roundRect(landmark.x - 29, landmark.y - 13, 58, 17, 6);
                 ctx.fill();
                 ctx.fillStyle = '#ffffff';
                 ctx.font = '900 9px Lato, sans-serif';
                 ctx.textAlign = 'center';
                 ctx.fillText(isHelpDesk ? 'HELP DESK · E' : 'OPEN SITE', landmark.x, landmark.y - 1);
+                // Soft glow pulse
+                ctx.globalAlpha = 0.2 + Math.sin(performance.now() * 0.003 + landmark.x) * 0.08;
+                ctx.fillStyle = landmark.color;
+                ctx.beginPath();
+                ctx.arc(landmark.x, landmark.y - 28, 28, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
             }
 
             for (const fragment of worldFragments) {
@@ -4618,31 +4685,144 @@
         }
 
         function drawWorldMinimap() {
-            if (arenaMap !== 'world') return;
-            const width = Math.min(210, canvas.width * 0.42);
-            const x = canvas.width - width - 18;
-            const y = 18;
+            if (arenaMap !== 'world' || !worldWidth || !worldHeight) return;
+
+            // Aspect-correct 2D minimap (X and Y)
+            const maxW = Math.min(220, canvas.width * 0.28);
+            const maxH = Math.min(150, canvas.height * 0.28);
+            const worldAspect = worldWidth / worldHeight;
+            let width = maxW;
+            let height = width / worldAspect;
+            if (height > maxH) {
+                height = maxH;
+                width = height * worldAspect;
+            }
+            const pad = 8;
+            const x = canvas.width - width - 16;
+            const y = 14;
+            const mapX = x + pad;
+            const mapY = y + 18;
+            const mapW = width - pad * 2;
+            const mapH = height - 22;
+
             ctx.save();
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+            // Panel background
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+            ctx.strokeStyle = 'rgba(199, 205, 209, 0.35)';
+            ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.roundRect(x, y, width, 34, 12);
+            ctx.roundRect(x, y, width, height + 4, 12);
             ctx.fill();
-            const regionWidth = width / WORLD_REGION_NAMES.length;
-            WORLD_REGION_COLORS.forEach((region, index) => {
-                ctx.fillStyle = region.accent;
-                ctx.globalAlpha = visitedWorldRegions.has(index) ? 1 : 0.48;
-                ctx.fillRect(x + index * regionWidth + 3, y + 13, regionWidth - 6, 8);
-            });
-            ctx.globalAlpha = 1;
-            const markerX = x + 4 + (localRunner.x / worldWidth) * (width - 8);
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.arc(markerX, y + 17, 4, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.stroke();
+
+            // Title
             ctx.font = '700 9px Lato, sans-serif';
             ctx.textAlign = 'left';
-            ctx.fillStyle = '#ffffff';
-            ctx.fillText('SITE MAP', x + 9, y + 10);
+            ctx.fillStyle = 'rgba(255,255,255,0.92)';
+            ctx.fillText('OPEN WORLD', x + 10, y + 12);
+
+            // Clip to map area
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(mapX, mapY, mapW, mapH, 6);
+            ctx.clip();
+
+            // Region color bands (horizontal strips by region)
+            const regionW = mapW / WORLD_REGION_NAMES.length;
+            WORLD_REGION_COLORS.forEach((region, index) => {
+                const rx = mapX + index * regionW;
+                const g = ctx.createLinearGradient(rx, mapY, rx, mapY + mapH);
+                g.addColorStop(0, region.skyTop || region.page);
+                g.addColorStop(1, region.page);
+                ctx.fillStyle = g;
+                ctx.globalAlpha = visitedWorldRegions.has(index) ? 0.95 : 0.55;
+                ctx.fillRect(rx, mapY, regionW + 0.5, mapH);
+            });
+            ctx.globalAlpha = 1;
+
+            // Soft region dividers
+            ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+            ctx.lineWidth = 1;
+            for (let i = 1; i < WORLD_REGION_NAMES.length; i++) {
+                const dx = mapX + i * regionW;
+                ctx.beginPath();
+                ctx.moveTo(dx, mapY);
+                ctx.lineTo(dx, mapY + mapH);
+                ctx.stroke();
+            }
+
+            // Ground line hint near bottom
+            ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+            ctx.beginPath();
+            ctx.moveTo(mapX, mapY + mapH * 0.82);
+            ctx.lineTo(mapX + mapW, mapY + mapH * 0.82);
+            ctx.stroke();
+
+            // Camera viewport rectangle (shows current view on both axes)
+            const vx = mapX + (worldCameraX / worldWidth) * mapW;
+            const vy = mapY + (worldCameraY / worldHeight) * mapH;
+            const vw = Math.max(4, (canvas.width / worldWidth) * mapW);
+            const vh = Math.max(4, (canvas.height / worldHeight) * mapH);
+            ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+            ctx.lineWidth = 1.25;
+            ctx.strokeRect(vx, vy, vw, vh);
+            ctx.fillStyle = 'rgba(255,255,255,0.06)';
+            ctx.fillRect(vx, vy, vw, vh);
+
+            // Helper: world -> minimap
+            const toMini = (wx, wy) => ({
+                mx: mapX + (wx / worldWidth) * mapW,
+                my: mapY + (wy / worldHeight) * mapH
+            });
+
+            // Remote players (everyone can see everyone)
+            for (const rp of remotePlayers.values()) {
+                const p = toMini(rp.x + (rp.w || 14) / 2, rp.y + (rp.h || 18) / 2);
+                ctx.fillStyle = rp.bodyColor || rp.scarfColor || '#93c5fd';
+                ctx.beginPath();
+                ctx.arc(p.mx, p.my, 3.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+
+            // CPU bots (optional presence)
+            for (const bot of (typeof getActiveBots === 'function' ? getActiveBots() : [])) {
+                if (bot.isDummy) continue;
+                const p = toMini(bot.x + bot.w / 2, bot.y + bot.h / 2);
+                ctx.fillStyle = bot.bodyColor || '#94a3b8';
+                ctx.globalAlpha = 0.85;
+                ctx.beginPath();
+                ctx.arc(p.mx, p.my, 2.4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+
+            // Local player — brightest marker
+            {
+                const p = toMini(localRunner.x + localRunner.w / 2, localRunner.y + localRunner.h / 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowColor = 'rgba(255,255,255,0.7)';
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(p.mx, p.my, 4.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = localRunner.bodyColor || '#1c5c43';
+                ctx.beginPath();
+                ctx.arc(p.mx, p.my, 2.4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore(); // end clip
+
+            // Tiny legend
+            ctx.font = '600 8px Lato, sans-serif';
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.textAlign = 'right';
+            ctx.fillText('you · others', x + width - 10, y + 12);
+
             ctx.restore();
         }
 
