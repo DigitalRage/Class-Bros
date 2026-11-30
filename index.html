@@ -1528,11 +1528,11 @@
         };
         const WORLD_REGION_NAMES = ['Canvas Courses', 'myUVU Portal', 'GitHub Campus', 'Aspire Learning', 'Class Directory'];
         const WORLD_REGION_COLORS = [
-            { page: '#eef2f6', header: '#ffffff', panel: '#ffffff', border: '#c7cdd1', accent: '#d33b3b', secondary: '#1c5c43', text: '#2d3b45', muted: '#71808a', dark: false, skyTop: '#dbe7f3', skyBot: '#eef2f6', haze: 'rgba(28,92,67,0.05)' },
-            { page: '#eaf3ec', header: '#ffffff', panel: '#ffffff', border: '#d5e0d9', accent: '#00843d', secondary: '#123e2d', text: '#263b30', muted: '#6d7e73', dark: false, skyTop: '#d4eadb', skyBot: '#eaf3ec', haze: 'rgba(0,132,61,0.06)' },
-            { page: '#0d1117', header: '#161b22', panel: '#161b22', border: '#30363d', accent: '#58a6ff', secondary: '#3fb950', text: '#e6edf3', muted: '#8b949e', dark: true, skyTop: '#0a0e14', skyBot: '#121820', haze: 'rgba(88,166,255,0.08)' },
-            { page: '#e8eef8', header: '#263652', panel: '#ffffff', border: '#d9e1eb', accent: '#20a6a6', secondary: '#f0a838', text: '#26364c', muted: '#718096', dark: false, skyTop: '#d4e4f5', skyBot: '#e8eef8', haze: 'rgba(32,166,166,0.06)' },
-            { page: '#eceaf5', header: '#ffffff', panel: '#ffffff', border: '#d6dbe2', accent: '#6558c8', secondary: '#ed9b42', text: '#303847', muted: '#788292', dark: false, skyTop: '#ddd8f0', skyBot: '#eceaf5', haze: 'rgba(101,88,200,0.07)' }
+            { page: '#1a2744', header: '#243556', panel: '#f4efe6', border: '#c7cdd1', accent: '#ff6b6b', secondary: '#4ecdc4', text: '#2d3b45', muted: '#8b9bb4', dark: true, skyTop: '#0b1224', skyBot: '#1a2744', haze: 'rgba(78,205,196,0.12)', ground: '#2a3550', ledge: '#f7f1e6', glow: '#4ecdc4' },
+            { page: '#2a1520', header: '#3d1f2c', panel: '#f5e6d3', border: '#d5e0d9', accent: '#ff8c42', secondary: '#e85d75', text: '#263b30', muted: '#b08968', dark: true, skyTop: '#1a0c12', skyBot: '#3a1d26', haze: 'rgba(255,140,66,0.14)', ground: '#4a2834', ledge: '#f3e0c8', glow: '#ffb347' },
+            { page: '#05080f', header: '#0d1117', panel: '#161b22', border: '#30363d', accent: '#58a6ff', secondary: '#3fb950', text: '#e6edf3', muted: '#8b949e', dark: true, skyTop: '#02040a', skyBot: '#0a1020', haze: 'rgba(88,166,255,0.16)', ground: '#121820', ledge: '#1c2430', glow: '#79c0ff' },
+            { page: '#0f2a2e', header: '#14363b', panel: '#e8f6f4', border: '#d9e1eb', accent: '#2dd4bf', secondary: '#fbbf24', text: '#26364c', muted: '#5eead4', dark: true, skyTop: '#06201f', skyBot: '#0f2a2e', haze: 'rgba(45,212,191,0.14)', ground: '#1a3d42', ledge: '#e6f7f4', glow: '#5eead4' },
+            { page: '#1a1430', header: '#261c45', panel: '#f3eefc', border: '#d6dbe2', accent: '#a78bfa', secondary: '#f472b6', text: '#303847', muted: '#c4b5fd', dark: true, skyTop: '#0c0818', skyBot: '#1a1430', haze: 'rgba(167,139,250,0.16)', ground: '#2a2048', ledge: '#f0eafb', glow: '#c4b5fd' }
         ];
         const WORLD_WIDTH_VIEWPORTS = 42;
         const WORLD_HEIGHT_VIEWPORTS = 14;
@@ -4242,70 +4242,111 @@
         function initializeOpenWorld() {
             worldWidth = Math.round(canvas.width * WORLD_WIDTH_VIEWPORTS);
             worldHeight = Math.round(canvas.height * WORLD_HEIGHT_VIEWPORTS);
-            worldFloorY = worldHeight - canvas.height * 0.2;
+            worldFloorY = worldHeight - canvas.height * 0.18;
             const floorY = worldFloorY;
-            const startY = floorY - canvas.height * 0.16;
-            const rowGap = canvas.height * 0.2;
             const regionWidth = worldWidth / WORLD_REGION_NAMES.length;
             const list = [];
             const collectedBeforeResize = worldFragments.map(fragment => fragment.collected);
             worldLandmarks = [];
             worldFragments = [];
 
+            // Continuous but varied ground bands per region
             for (let region = 0; region < WORLD_REGION_NAMES.length; region++) {
                 const startX = region * regionWidth;
                 const colors = WORLD_REGION_COLORS[region];
-                for (let groundX = startX; groundX < startX + regionWidth; groundX += canvas.width * 0.58) {
+                let gx = startX + 8;
+                let step = 0;
+                while (gx < startX + regionWidth - 20) {
+                    const h = hashString(`g-${region}-${step}`);
+                    const w = canvas.width * (0.22 + (h % 40) / 100);
+                    const gap = canvas.width * (0.04 + (h % 18) / 200);
                     list.push({
-                        x: groundX,
-                        y: floorY,
-                        w: Math.min(canvas.width * 0.39, startX + regionWidth - groundX),
-                        h: 18,
+                        x: gx,
+                        y: floorY + ((h >> 3) % 7) - 3,
+                        w: Math.min(w, startX + regionWidth - gx - 8),
+                        h: 16 + (h % 6),
                         type: 'world-ground',
-                        color: colors.panel,
-                        accent: colors.accent
+                        color: colors.ledge || colors.panel,
+                        accent: colors.accent,
+                        region
                     });
+                    gx += w + gap;
+                    step++;
                 }
+
+                // Landmark placement — unique per region
+                const lx = startX + regionWidth * (0.35 + (region * 0.11) % 0.4);
                 worldLandmarks.push({
                     name: WORLD_REGION_NAMES[region],
-                    x: startX + regionWidth * (region === WORLD_REGION_NAMES.length - 1 ? 0.9 : 0.5),
-                    y: floorY - 34,
+                    x: lx,
+                    y: floorY - 40,
                     color: colors.accent,
+                    glow: colors.glow || colors.accent,
+                    region,
                     visited: false
                 });
 
-                const fragmentPositions = [0.12, 0.31, 0.69, 0.88];
-                for (let fragment = 0; fragment < fragmentPositions.length; fragment++) {
-                    const x = startX + regionWidth * fragmentPositions[fragment];
-                    const fragmentIndex = region * fragmentPositions.length + fragment;
-                    const tier = 3 + ((region * 7 + fragment * 9) % 33);
+                // Collectible fragments at irregular heights
+                const fragmentPositions = [0.1, 0.28, 0.52, 0.78, 0.91];
+                for (let fragment = 0; fragment < 4; fragment++) {
+                    const fp = fragmentPositions[(region + fragment * 2) % fragmentPositions.length];
+                    const x = startX + regionWidth * fp;
+                    const fragmentIndex = region * 4 + fragment;
+                    const h = hashString(`f-${region}-${fragment}`);
+                    const heightBand = 0.12 + ((h % 70) / 100) * 0.62;
                     worldFragments.push({
                         x,
-                        y: startY - tier * rowGap - 28,
-                        color: colors.accent,
+                        y: floorY - canvas.height * heightBand - 20,
+                        color: colors.glow || colors.accent,
                         collected: !!collectedBeforeResize[fragmentIndex]
                     });
                 }
             }
 
-            const pitch = canvas.width * 0.28;
-            const tierCount = Math.floor((startY - canvas.height * 0.14) / rowGap);
-            const columnCount = Math.ceil(worldWidth / pitch);
-            for (let tier = 1; tier <= tierCount; tier++) {
-                for (let column = 0; column < columnCount; column++) {
-                    const offset = tier % 2 ? pitch * 0.35 : 0;
-                    const x = column * pitch + offset;
-                    if (x + canvas.width * 0.16 >= worldWidth) continue;
-                    const region = Math.min(WORLD_REGION_NAMES.length - 1, Math.floor(x / regionWidth));
-                    const colors = WORLD_REGION_COLORS[region];
+            // Organic floating ledges — clusters, arcs, asymmetric spans (no grid)
+            for (let region = 0; region < WORLD_REGION_NAMES.length; region++) {
+                const startX = region * regionWidth;
+                const colors = WORLD_REGION_COLORS[region];
+                const ledgeCount = 28 + (hashString(`c-${region}`) % 12);
+                for (let i = 0; i < ledgeCount; i++) {
+                    const h = hashString(`ledge-${region}-${i}`);
+                    const nx = (h % 1000) / 1000;
+                    const ny = ((h >> 4) % 1000) / 1000;
+                    // Bias toward interesting vertical distribution
+                    const yNorm = Math.pow(ny, 0.85);
+                    const x = startX + regionWidth * (0.04 + nx * 0.92);
+                    const y = floorY - canvas.height * (0.08 + yNorm * 0.72);
+                    const w = canvas.width * (0.08 + ((h >> 8) % 28) / 100);
+                    // Skip near-identical neighbors for variety
+                    if (list.some(p => Math.abs(p.x - x) < w * 0.5 && Math.abs(p.y - y) < 28)) continue;
                     list.push({
                         x,
-                        y: startY - tier * rowGap - ((column + tier) % 3) * canvas.height * 0.008,
-                        w: canvas.width * (0.16 + ((column + tier) % 3) * 0.025),
-                        h: 14,
+                        y,
+                        w,
+                        h: 11 + (h % 5),
                         type: 'world-ledge',
-                        color: colors.panel,
-                        accent: colors.accent
+                        color: colors.ledge || colors.panel,
+                        accent: colors.accent,
+                        region,
+                        seed: h
+                    });
+                }
+
+                // A few long “bridge” platforms per region
+                for (let b = 0; b < 4; b++) {
+                    const h = hashString(`bridge-${region}-${b}`);
+                    const x = startX + regionWidth * (0.08 + ((h % 80) / 100) * 0.7);
+                    const y = floorY - canvas.height * (0.2 + ((h >> 5) % 50) / 100);
+                    list.push({
+                        x,
+                        y,
+                        w: canvas.width * (0.28 + ((h >> 2) % 20) / 100),
+                        h: 13,
+                        type: 'world-bridge',
+                        color: colors.ledge || colors.panel,
+                        accent: colors.glow || colors.accent,
+                        region,
+                        seed: h
                     });
                 }
             }
@@ -4395,291 +4436,337 @@
 
         function drawOpenWorld() {
             const regionWidth = worldWidth / WORLD_REGION_NAMES.length;
-            const visibleLeft = worldCameraX - canvas.width * 0.2;
-            const visibleRight = worldCameraX + canvas.width * 1.2;
-            const firstPage = Math.max(0, Math.floor(worldCameraY / canvas.height) - 1);
-            const lastPage = Math.min(WORLD_HEIGHT_VIEWPORTS - 1, Math.ceil((worldCameraY + canvas.height) / canvas.height));
-            const pageTitles = [
-                ['Dashboard', 'Course Modules', 'Assignments', 'Grades', 'People', 'Discussions', 'Quizzes', 'Course Home'],
-                ['Student Portal', 'My Classes', 'Registration', 'Degree Progress', 'Financial Aid', 'Campus Services', 'Student Life', 'Portal Home'],
-                ['Repositories', 'Pull Requests', 'Issues', 'Projects', 'Actions', 'Discussions', 'Security', 'GitHub Campus'],
-                ['Learning Paths', 'My Courses', 'Skill Builder', 'Programs', 'Assessments', 'Resources', 'Progress', 'Aspire Home'],
-                ['Browse Classes', 'Recently Added', 'Popular Courses', 'Study Groups', 'Saved Classes', 'Recommendations', 'Events', 'Class Directory']
-            ];
-            const cardTitles = [
-                ['Biology 1010', 'English 11A', 'Web Development', 'Government CE', 'Speech & Debate', 'Study Group', 'Upcoming Work', 'Course Files', 'Class Calendar', 'Recent Feedback', 'Announcements'],
-                ['My Classes', 'Degree Planner', 'Tuition & Aid', 'Registration', 'Campus Events', 'Student Jobs', 'Library Search', 'Advising', 'Account Tools', 'Financial Aid', 'Campus Map'],
-                ['class-bros/game', 'Open issues', 'Pull requests', 'Latest commits', 'Project board', 'Actions run', 'Code review', 'Discussions', 'Campus repos', 'Your activity', 'Starred repos'],
-                ['Algebra Foundations', 'Design Studio', 'Learning Path', 'Weekly Goals', 'Skill Check', 'Practice Set', 'Class Resources', 'My Progress', 'Study Plan', 'Achievements', 'Help Center'],
-                ['Math & Science', 'Arts & Media', 'Computer Science', 'Humanities', 'New Classes', 'Popular Now', 'Saved for Later', 'Study Groups', 'Recommended', 'Sort & Filter', 'Browse All']
-            ];
-            const sidebarItems = ['Home', 'Classes', 'Calendar', 'Messages', 'Resources', 'Help'];
+            const visibleLeft = worldCameraX - canvas.width * 0.25;
+            const visibleRight = worldCameraX + canvas.width * 1.25;
+            const visibleTop = worldCameraY - 80;
+            const visibleBottom = worldCameraY + canvas.height + 80;
+            const t = performance.now() * 0.001;
 
+            // === SKY + BIOME BACKDROPS (unique per region, no repeated UI) ===
             for (let region = 0; region < WORLD_REGION_NAMES.length; region++) {
-                const x = region * regionWidth;
+                const x0 = region * regionWidth;
+                const x1 = x0 + regionWidth;
+                if (x1 < visibleLeft || x0 > visibleRight) continue;
                 const colors = WORLD_REGION_COLORS[region];
-                if (x + regionWidth < visibleLeft || x > visibleRight) continue;
+                const clipL = Math.max(x0, visibleLeft - 40);
+                const clipR = Math.min(x1, visibleRight + 40);
 
-                // Soft vertical sky gradient for immersion
-                const sky = ctx.createLinearGradient(0, Math.max(0, worldCameraY - 40), 0, Math.min(worldHeight, worldCameraY + canvas.height + 40));
-                sky.addColorStop(0, colors.skyTop || colors.page);
-                sky.addColorStop(0.55, colors.skyBot || colors.page);
-                sky.addColorStop(1, colors.page);
+                // Deep vertical sky gradient
+                const sky = ctx.createLinearGradient(0, worldCameraY - 20, 0, worldCameraY + canvas.height + 40);
+                sky.addColorStop(0, colors.skyTop || '#0b1224');
+                sky.addColorStop(0.45, colors.skyBot || colors.page);
+                sky.addColorStop(1, colors.ground || colors.page);
                 ctx.fillStyle = sky;
-                ctx.fillRect(x, 0, regionWidth, worldHeight);
+                ctx.fillRect(clipL, 0, clipR - clipL, worldHeight);
 
-                // Subtle atmospheric haze
-                ctx.fillStyle = colors.haze || 'rgba(0,0,0,0.03)';
-                ctx.fillRect(x, 0, regionWidth, worldHeight);
+                // Soft vignette / haze
+                ctx.fillStyle = colors.haze || 'rgba(0,0,0,0.08)';
+                ctx.fillRect(clipL, 0, clipR - clipL, worldHeight);
 
-                // Soft far-layer silhouettes for depth
+                // Stars / embers (seeded, different density per biome)
+                const starCount = colors.dark ? 55 : 28;
                 ctx.save();
-                ctx.globalAlpha = colors.dark ? 0.18 : 0.08;
-                ctx.fillStyle = colors.dark ? '#58a6ff' : colors.accent;
-                for (let s = 0; s < 7; s++) {
-                    const sx = x + regionWidth * (0.08 + s * 0.13);
-                    const sh = canvas.height * (0.18 + ((region + s) % 4) * 0.07);
-                    const sw = regionWidth * (0.05 + (s % 3) * 0.02);
-                    ctx.fillRect(sx, worldFloorY - sh - canvas.height * 0.05, sw, sh);
-                }
-                ctx.restore();
-
-                // Gentle floating dust particles in the visible band
-                ctx.save();
-                ctx.globalAlpha = colors.dark ? 0.22 : 0.14;
-                const seed = region * 97;
-                for (let p = 0; p < 18; p++) {
-                    const px = x + ((seed * (p + 3) * 13) % Math.max(1, Math.floor(regionWidth)));
-                    const py = ((seed * (p + 5) * 29) % Math.max(1, Math.floor(worldHeight)));
-                    if (py < worldCameraY - 40 || py > worldCameraY + canvas.height + 40) continue;
-                    if (px < visibleLeft || px > visibleRight) continue;
-                    ctx.fillStyle = colors.dark ? '#93c5fd' : colors.accent;
+                for (let s = 0; s < starCount; s++) {
+                    const h = hashString(`star-${region}-${s}`);
+                    const sx = x0 + ((h % 997) / 997) * regionWidth;
+                    const sy = ((h >> 3) % 997) / 997 * worldHeight * 0.85;
+                    if (sx < visibleLeft || sx > visibleRight || sy < visibleTop || sy > visibleBottom) continue;
+                    const tw = 0.45 + 0.55 * Math.abs(Math.sin(t * (0.6 + (h % 5) * 0.15) + s));
+                    ctx.globalAlpha = tw * (colors.dark ? 0.9 : 0.5);
+                    ctx.fillStyle = s % 7 === 0 ? (colors.glow || '#fff') : '#ffffff';
+                    const r = 0.7 + (h % 4) * 0.45;
                     ctx.beginPath();
-                    ctx.arc(px, py, 1.2 + (p % 3) * 0.5, 0, Math.PI * 2);
+                    ctx.arc(sx, sy, r, 0, Math.PI * 2);
                     ctx.fill();
                 }
                 ctx.restore();
 
-                for (let page = firstPage; page <= lastPage; page++) {
-                    const pageY = page * canvas.height;
-                    const navHeight = Math.max(46, canvas.height * 0.07);
-                    const sidebarWidth = canvas.width * 0.13;
-                    const titleY = pageY + canvas.height * 0.14;
-
-                    ctx.fillStyle = colors.header;
-                    ctx.fillRect(x, pageY, regionWidth, navHeight);
-                    ctx.fillStyle = colors.border;
-                    ctx.fillRect(x, pageY + navHeight - 1, regionWidth, 1);
-                    ctx.fillStyle = colors.accent;
+                // Aurora / nebula ribbons (region-specific shapes)
+                ctx.save();
+                ctx.globalAlpha = 0.18;
+                for (let a = 0; a < 3; a++) {
+                    const h = hashString(`aurora-${region}-${a}`);
+                    const baseY = worldCameraY + canvas.height * (0.12 + a * 0.18);
+                    const amp = canvas.height * (0.04 + (h % 20) / 200);
+                    ctx.strokeStyle = a % 2 ? (colors.glow || colors.accent) : colors.accent;
+                    ctx.lineWidth = 18 + (h % 14);
                     ctx.beginPath();
-                    ctx.roundRect(x + 18, pageY + navHeight * 0.22, navHeight * 0.55, navHeight * 0.55, 8);
-                    ctx.fill();
-                    ctx.fillStyle = '#ffffff';
-                    ctx.font = `900 ${Math.max(14, navHeight * 0.34)}px Lato, sans-serif`;
-                    ctx.textAlign = 'center';
-                    ctx.fillText(region === 2 ? '>' : WORLD_REGION_NAMES[region].charAt(0), x + 18 + navHeight * 0.275, pageY + navHeight * 0.59);
-                    ctx.textAlign = 'left';
-                    ctx.fillStyle = colors.text;
-                    ctx.font = `900 ${Math.max(14, navHeight * 0.27)}px Lato, sans-serif`;
-                    ctx.fillText(WORLD_REGION_NAMES[region], x + navHeight + 22, pageY + navHeight * 0.58);
-
-                    const searchX = x + canvas.width * 1.55;
-                    const searchW = canvas.width * 1.25;
-                    ctx.fillStyle = colors.page;
-                    ctx.beginPath();
-                    ctx.roundRect(searchX, pageY + navHeight * 0.22, searchW, navHeight * 0.56, 9);
-                    ctx.fill();
-                    ctx.strokeStyle = colors.border;
-                    ctx.lineWidth = 1;
+                    const step = 28;
+                    for (let px = clipL; px <= clipR; px += step) {
+                        const local = (px - x0) / regionWidth;
+                        const yy = baseY + Math.sin(local * Math.PI * (2 + a) + t * 0.35 + region) * amp
+                            + Math.sin(local * 9 + t * 0.2) * amp * 0.35;
+                        if (px === clipL) ctx.moveTo(px, yy);
+                        else ctx.lineTo(px, yy);
+                    }
                     ctx.stroke();
-                    ctx.fillStyle = colors.muted;
-                    ctx.font = `600 ${Math.max(10, navHeight * 0.17)}px Lato, sans-serif`;
-                    ctx.fillText(region === 2 ? 'Search or jump to...' : 'Search classes, people, and resources', searchX + 14, pageY + navHeight * 0.57);
-
-                    ctx.fillStyle = colors.header;
-                    ctx.fillRect(x, pageY + navHeight, sidebarWidth, canvas.height - navHeight);
-                    ctx.fillStyle = colors.border;
-                    ctx.fillRect(x + sidebarWidth, pageY + navHeight, 1, canvas.height - navHeight);
-                    for (let item = 0; item < sidebarItems.length; item++) {
-                        const itemY = pageY + canvas.height * (0.13 + item * 0.055);
-                        const active = item === (page + region) % sidebarItems.length;
-                        if (active) {
-                            ctx.fillStyle = colors.accent;
-                            ctx.globalAlpha = 0.12;
-                            ctx.fillRect(x + 9, itemY - 16, sidebarWidth - 18, 30);
-                            ctx.globalAlpha = 1;
-                            ctx.fillStyle = colors.accent;
-                            ctx.fillRect(x + 9, itemY - 16, 3, 30);
-                        }
-                        ctx.fillStyle = active ? colors.accent : colors.muted;
-                        ctx.beginPath();
-                        ctx.arc(x + 28, itemY - 2, 4, 0, Math.PI * 2);
-                        ctx.fill();
-                        ctx.fillStyle = active ? colors.text : colors.muted;
-                        ctx.font = `700 ${Math.max(10, canvas.height * 0.012)}px Lato, sans-serif`;
-                        ctx.fillText(sidebarItems[(item + region) % sidebarItems.length], x + 42, itemY + 2);
-                    }
-
-                    const contentX = x + canvas.width * 0.16;
-                    ctx.fillStyle = colors.text;
-                    ctx.font = `900 ${Math.max(18, canvas.height * 0.027)}px Lato, sans-serif`;
-                    ctx.fillText(pageTitles[region][page], contentX, titleY);
-
-                    const filterY = pageY + canvas.height * 0.165;
-                    const filters = region === 2 ? ['Type: All', 'Sort: Recently updated', 'New'] : ['All classes', 'Sort by: Recent', 'Filter'];
-                    let filterX = contentX;
-                    ctx.font = `700 ${Math.max(9, canvas.height * 0.011)}px Lato, sans-serif`;
-                    for (let filter = 0; filter < filters.length; filter++) {
-                        const filterW = canvas.width * (filter === 1 ? 0.16 : 0.12);
-                        ctx.fillStyle = colors.header;
-                        ctx.beginPath();
-                        ctx.roundRect(filterX, filterY, filterW, canvas.height * 0.027, 7);
-                        ctx.fill();
-                        ctx.strokeStyle = colors.border;
-                        ctx.stroke();
-                        ctx.fillStyle = colors.text;
-                        ctx.fillText(filters[filter], filterX + 10, filterY + canvas.height * 0.018);
-                        filterX += filterW + 12;
-                    }
-
-                    const cardW = canvas.width * 0.39;
-                    const cardH = canvas.height * 0.12;
-                    const cardPitch = canvas.width * 0.43;
-                    for (let row = 0; row < 5; row++) {
-                        const cardY = pageY + canvas.height * (0.21 + row * 0.15);
-                        for (let column = 0; column < 11; column++) {
-                            const cardX = x + canvas.width * 0.16 + column * cardPitch;
-                            if (cardX + cardW < visibleLeft || cardX > visibleRight) continue;
-                            ctx.fillStyle = colors.panel;
-                            ctx.beginPath();
-                            ctx.roundRect(cardX, cardY, cardW, cardH, 9);
-                            ctx.fill();
-                            ctx.strokeStyle = colors.border;
-                            ctx.lineWidth = 1;
-                            ctx.stroke();
-                            ctx.fillStyle = colors.accent;
-                            ctx.beginPath();
-                            ctx.roundRect(cardX + 12, cardY + 12, 31, 31, 7);
-                            ctx.fill();
-                            ctx.fillStyle = '#ffffff';
-                            ctx.font = `900 ${Math.max(12, canvas.height * 0.019)}px Lato, sans-serif`;
-                            ctx.textAlign = 'center';
-                            ctx.fillText(String((column + row + page) % 9 + 1), cardX + 27.5, cardY + 33);
-                            ctx.textAlign = 'left';
-                            ctx.fillStyle = colors.text;
-                            ctx.font = `900 ${Math.max(11, canvas.height * 0.015)}px Lato, sans-serif`;
-                            ctx.fillText(cardTitles[region][(column + row * 3 + page) % cardTitles[region].length], cardX + 53, cardY + 25);
-                            ctx.fillStyle = colors.muted;
-                            ctx.font = `600 ${Math.max(9, canvas.height * 0.0105)}px Lato, sans-serif`;
-                            ctx.fillText(region === 2 ? 'Updated recently · View details' : 'Course home · Recent activity', cardX + 53, cardY + 43);
-                            ctx.fillStyle = colors.border;
-                            ctx.fillRect(cardX + 14, cardY + cardH - 20, cardW * 0.52, 4);
-                            ctx.fillStyle = colors.secondary;
-                            ctx.fillRect(cardX + 14, cardY + cardH - 20, cardW * (0.12 + ((column + row + page) % 5) * 0.09), 4);
-                            ctx.fillStyle = colors.accent;
-                            ctx.beginPath();
-                            ctx.roundRect(cardX + cardW - 84, cardY + cardH - 31, 70, 19, 6);
-                            ctx.fill();
-                            ctx.fillStyle = '#ffffff';
-                            ctx.font = `900 ${Math.max(8, canvas.height * 0.009)}px Lato, sans-serif`;
-                            ctx.textAlign = 'center';
-                            ctx.fillText(region === 2 ? 'OPEN' : 'VIEW', cardX + cardW - 49, cardY + cardH - 18);
-                            ctx.textAlign = 'left';
-                        }
-                    }
-
-                    ctx.fillStyle = colors.border;
-                    ctx.fillRect(x, pageY + canvas.height - 2, regionWidth, 2);
                 }
+                ctx.restore();
+
+                // Distant floating silhouettes — unique silhouettes, not UI cards
+                ctx.save();
+                ctx.globalAlpha = 0.12;
+                for (let i = 0; i < 9; i++) {
+                    const h = hashString(`sil-${region}-${i}`);
+                    const sx = x0 + regionWidth * (0.05 + ((h % 90) / 100) * 0.9);
+                    if (sx < visibleLeft - 80 || sx > visibleRight + 80) continue;
+                    const sy = worldFloorY - canvas.height * (0.25 + ((h >> 4) % 50) / 100);
+                    const sw = canvas.width * (0.04 + ((h >> 6) % 18) / 200);
+                    const sh = canvas.height * (0.12 + ((h >> 2) % 25) / 100);
+                    ctx.fillStyle = colors.glow || colors.accent;
+                    // Varied shapes: spire, dome, block, crystal
+                    const shape = h % 4;
+                    if (shape === 0) {
+                        ctx.beginPath();
+                        ctx.moveTo(sx, sy);
+                        ctx.lineTo(sx + sw * 0.5, sy - sh);
+                        ctx.lineTo(sx + sw, sy);
+                        ctx.closePath();
+                        ctx.fill();
+                    } else if (shape === 1) {
+                        ctx.beginPath();
+                        ctx.ellipse(sx + sw / 2, sy - sh * 0.35, sw / 2, sh * 0.45, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillRect(sx + sw * 0.25, sy - sh * 0.2, sw * 0.5, sh * 0.25);
+                    } else if (shape === 2) {
+                        ctx.fillRect(sx, sy - sh, sw, sh);
+                        ctx.fillRect(sx - sw * 0.2, sy - sh * 0.55, sw * 1.4, sh * 0.12);
+                    } else {
+                        ctx.beginPath();
+                        ctx.moveTo(sx + sw / 2, sy - sh);
+                        ctx.lineTo(sx + sw, sy - sh * 0.3);
+                        ctx.lineTo(sx + sw * 0.7, sy);
+                        ctx.lineTo(sx + sw * 0.3, sy);
+                        ctx.lineTo(sx, sy - sh * 0.3);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                }
+                ctx.restore();
+
+                // Soft ground glow band
+                const groundGlow = ctx.createLinearGradient(0, worldFloorY - 80, 0, worldFloorY + 40);
+                groundGlow.addColorStop(0, 'rgba(0,0,0,0)');
+                groundGlow.addColorStop(0.6, colors.haze || 'rgba(0,0,0,0.1)');
+                groundGlow.addColorStop(1, colors.ground || colors.page);
+                ctx.fillStyle = groundGlow;
+                ctx.fillRect(clipL, worldFloorY - 80, clipR - clipL, 140);
+
+                // Region name watermark (subtle, once per region)
+                ctx.save();
+                ctx.globalAlpha = 0.07;
+                ctx.fillStyle = colors.glow || '#ffffff';
+                ctx.font = `900 ${Math.max(28, canvas.height * 0.06)}px Lato, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillText(WORLD_REGION_NAMES[region].toUpperCase(), x0 + regionWidth * 0.5, worldCameraY + canvas.height * 0.2);
+                ctx.restore();
             }
 
+            // === PLATFORMS — stylized islands / bridges, no UI chrome ===
             for (const platform of worldPlatforms) {
                 if (platform.x + platform.w < visibleLeft || platform.x > visibleRight ||
-                    platform.y + platform.h < worldCameraY - 80 || platform.y > worldCameraY + canvas.height + 80) continue;
+                    platform.y + platform.h < visibleTop || platform.y > visibleBottom) continue;
+                const colors = WORLD_REGION_COLORS[platform.region != null ? platform.region : 0];
                 ctx.save();
-                // Soft drop shadow
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+
+                // Soft shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
                 ctx.beginPath();
-                ctx.roundRect(platform.x + 2, platform.y + 4, platform.w, platform.h, platform.type === 'world-ground' ? 5 : 8);
+                ctx.ellipse(platform.x + platform.w / 2, platform.y + platform.h + 6, platform.w * 0.48, 5 + platform.h * 0.15, 0, 0, Math.PI * 2);
                 ctx.fill();
-                // Main body with subtle gradient
-                const pg = ctx.createLinearGradient(platform.x, platform.y, platform.x, platform.y + platform.h + 2);
-                pg.addColorStop(0, platform.color || '#ffffff');
-                pg.addColorStop(1, platform.type === 'world-ground' ? '#e8eef2' : '#f1f5f9');
+
+                const isBridge = platform.type === 'world-bridge';
+                const isGround = platform.type === 'world-ground';
+                const body = platform.color || colors.ledge || '#f4efe6';
+                const accent = platform.accent || colors.accent;
+
+                // Main body
+                const pg = ctx.createLinearGradient(platform.x, platform.y - 2, platform.x, platform.y + platform.h + 4);
+                pg.addColorStop(0, body);
+                pg.addColorStop(1, isGround ? (colors.ground || '#2a3550') : body);
                 ctx.fillStyle = pg;
                 ctx.beginPath();
-                ctx.roundRect(platform.x, platform.y, platform.w, platform.h, platform.type === 'world-ground' ? 5 : 8);
+                if (isBridge) {
+                    ctx.roundRect(platform.x, platform.y, platform.w, platform.h, 5);
+                } else if (isGround) {
+                    ctx.roundRect(platform.x, platform.y, platform.w, platform.h + 4, [8, 8, 2, 2]);
+                } else {
+                    // Floating island silhouette
+                    const mid = platform.x + platform.w / 2;
+                    ctx.moveTo(platform.x + 4, platform.y + 2);
+                    ctx.quadraticCurveTo(mid, platform.y - 4, platform.x + platform.w - 4, platform.y + 2);
+                    ctx.lineTo(platform.x + platform.w - 2, platform.y + platform.h);
+                    ctx.quadraticCurveTo(mid, platform.y + platform.h + 6, platform.x + 2, platform.y + platform.h);
+                    ctx.closePath();
+                }
                 ctx.fill();
-                // Accent top edge highlight
-                ctx.fillStyle = platform.accent || '#6558c8';
-                ctx.globalAlpha = 0.95;
-                ctx.fillRect(platform.x + 6, platform.y, Math.max(0, platform.w - 12), 3.5);
-                ctx.globalAlpha = 0.35;
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(platform.x + 6, platform.y + 3.5, Math.max(0, platform.w - 12), 1.5);
-                ctx.globalAlpha = 1;
-                // Soft underside line
-                ctx.strokeStyle = 'rgba(45, 59, 69, 0.12)';
-                ctx.lineWidth = 1;
+
+                // Accent rim / energy edge
+                ctx.strokeStyle = accent;
+                ctx.globalAlpha = 0.85;
+                ctx.lineWidth = isBridge ? 2.5 : 2;
                 ctx.beginPath();
-                ctx.moveTo(platform.x + 8, platform.y + platform.h - 0.5);
-                ctx.lineTo(platform.x + platform.w - 8, platform.y + platform.h - 0.5);
+                if (isBridge || isGround) {
+                    ctx.moveTo(platform.x + 6, platform.y + 1);
+                    ctx.lineTo(platform.x + platform.w - 6, platform.y + 1);
+                } else {
+                    const mid = platform.x + platform.w / 2;
+                    ctx.moveTo(platform.x + 6, platform.y + 3);
+                    ctx.quadraticCurveTo(mid, platform.y - 3, platform.x + platform.w - 6, platform.y + 3);
+                }
                 ctx.stroke();
+                ctx.globalAlpha = 1;
+
+                // Tiny glow motes on some platforms
+                if (!isGround && (platform.seed || 0) % 5 === 0) {
+                    ctx.fillStyle = colors.glow || accent;
+                    ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 2 + platform.x * 0.01);
+                    ctx.beginPath();
+                    ctx.arc(platform.x + platform.w * 0.3, platform.y - 6, 2.2, 0, Math.PI * 2);
+                    ctx.arc(platform.x + platform.w * 0.7, platform.y - 4, 1.6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+                }
                 ctx.restore();
             }
 
-            for (const landmark of worldLandmarks) {
-                if (landmark.x < visibleLeft || landmark.x > visibleRight) continue;
-                const isHelpDesk = landmark === worldLandmarks[worldLandmarks.length - 1];
+            // === LANDMARKS — unique monumental structures ===
+            for (let li = 0; li < worldLandmarks.length; li++) {
+                const landmark = worldLandmarks[li];
+                if (landmark.x < visibleLeft - 60 || landmark.x > visibleRight + 60) continue;
+                const colors = WORLD_REGION_COLORS[landmark.region != null ? landmark.region : li];
+                const isHelpDesk = li === worldLandmarks.length - 1;
+                const pulse = 0.5 + 0.5 * Math.sin(t * 1.8 + li);
                 ctx.save();
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.12)';
+                ctx.translate(landmark.x, landmark.y);
+
+                // Glow aura
+                const aura = ctx.createRadialGradient(0, -30, 4, 0, -30, 70);
+                aura.addColorStop(0, (landmark.glow || landmark.color) + '88');
+                aura.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = aura;
+                ctx.globalAlpha = 0.35 + pulse * 0.2;
                 ctx.beginPath();
-                ctx.roundRect(landmark.x - 40, landmark.y - 60, 84, 51, 10);
+                ctx.arc(0, -30, 70, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.fillStyle = '#ffffff';
+                ctx.globalAlpha = 1;
+
+                // Base plinth
+                ctx.fillStyle = colors.ledge || '#f4efe6';
                 ctx.beginPath();
-                ctx.roundRect(landmark.x - 42, landmark.y - 64, 84, 51, 10);
+                ctx.roundRect(-36, -8, 72, 18, 6);
                 ctx.fill();
-                ctx.strokeStyle = landmark.color;
-                ctx.lineWidth = 2.5;
-                ctx.stroke();
                 ctx.fillStyle = landmark.color;
-                ctx.fillRect(landmark.x - 32, landmark.y - 53, 64, 5);
-                ctx.fillStyle = '#e8eef4';
-                ctx.fillRect(landmark.x - 30, landmark.y - 39, 43, 3.5);
-                ctx.fillRect(landmark.x - 30, landmark.y - 30, 54, 3.5);
-                ctx.fillStyle = landmark.color;
+                ctx.fillRect(-28, -6, 56, 4);
+
+                // Structure body — different silhouette per region index
+                ctx.fillStyle = colors.panel || '#ffffff';
+                if (li === 0) {
+                    // Academic tower
+                    ctx.fillRect(-14, -78, 28, 70);
+                    ctx.beginPath();
+                    ctx.moveTo(-20, -78);
+                    ctx.lineTo(0, -108);
+                    ctx.lineTo(20, -78);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = landmark.color;
+                    ctx.fillRect(-10, -70, 8, 12);
+                    ctx.fillRect(2, -55, 8, 12);
+                } else if (li === 1) {
+                    // Autumn arch
+                    ctx.beginPath();
+                    ctx.arc(0, -20, 32, Math.PI, 0);
+                    ctx.lineTo(28, -8);
+                    ctx.lineTo(-28, -8);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = landmark.color;
+                    ctx.fillRect(-34, -28, 10, 24);
+                    ctx.fillRect(24, -28, 10, 24);
+                } else if (li === 2) {
+                    // Tech monolith
+                    ctx.fillStyle = '#0d1117';
+                    ctx.fillRect(-18, -90, 36, 82);
+                    ctx.strokeStyle = landmark.color;
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(-18, -90, 36, 82);
+                    ctx.fillStyle = landmark.color;
+                    ctx.globalAlpha = 0.5 + pulse * 0.4;
+                    for (let r = 0; r < 4; r++) ctx.fillRect(-12, -78 + r * 16, 24, 4);
+                    ctx.globalAlpha = 1;
+                } else if (li === 3) {
+                    // Garden spire
+                    ctx.beginPath();
+                    ctx.moveTo(0, -100);
+                    ctx.lineTo(22, -20);
+                    ctx.lineTo(10, -20);
+                    ctx.lineTo(10, -8);
+                    ctx.lineTo(-10, -8);
+                    ctx.lineTo(-10, -20);
+                    ctx.lineTo(-22, -20);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = landmark.color;
+                    ctx.beginPath();
+                    ctx.arc(0, -55, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // Directory portal
+                    ctx.beginPath();
+                    ctx.roundRect(-26, -88, 52, 80, 12);
+                    ctx.fill();
+                    ctx.strokeStyle = landmark.color;
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                    ctx.fillStyle = landmark.color;
+                    ctx.globalAlpha = 0.4 + pulse * 0.35;
+                    ctx.beginPath();
+                    ctx.arc(0, -48, 16, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+                }
+
+                // Label
+                ctx.fillStyle = 'rgba(15,23,42,0.75)';
                 ctx.beginPath();
-                ctx.roundRect(landmark.x - 29, landmark.y - 13, 58, 17, 6);
+                ctx.roundRect(-48, 14, 96, 22, 8);
                 ctx.fill();
                 ctx.fillStyle = '#ffffff';
                 ctx.font = '900 9px Lato, sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText(isHelpDesk ? 'HELP DESK · E' : 'OPEN SITE', landmark.x, landmark.y - 1);
-                // Soft glow pulse
-                ctx.globalAlpha = 0.2 + Math.sin(performance.now() * 0.003 + landmark.x) * 0.08;
-                ctx.fillStyle = landmark.color;
-                ctx.beginPath();
-                ctx.arc(landmark.x, landmark.y - 28, 28, 0, Math.PI * 2);
-                ctx.fill();
+                ctx.fillText(isHelpDesk ? 'HELP DESK · E' : landmark.name.toUpperCase(), 0, 29);
                 ctx.restore();
             }
 
+            // === FRAGMENTS (collectibles) — crystalline stars ===
             for (const fragment of worldFragments) {
                 if (fragment.collected || fragment.x < visibleLeft || fragment.x > visibleRight) continue;
-                const pulse = 8 + Math.sin(performance.now() * 0.004 + fragment.x) * 2;
+                if (fragment.y < visibleTop || fragment.y > visibleBottom) continue;
+                const pulse = 8 + Math.sin(t * 3 + fragment.x * 0.02) * 3;
                 ctx.save();
+                ctx.translate(fragment.x, fragment.y);
+                ctx.rotate(t * 0.6 + fragment.x * 0.001);
                 ctx.shadowColor = fragment.color;
-                ctx.shadowBlur = 14;
+                ctx.shadowBlur = 16;
                 ctx.fillStyle = fragment.color;
                 ctx.beginPath();
-                ctx.roundRect(fragment.x - 15, fragment.y - 11, 30, 22, 5);
+                for (let i = 0; i < 5; i++) {
+                    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+                    const r = i % 2 === 0 ? pulse : pulse * 0.45;
+                    const px = Math.cos(a) * r;
+                    const py = Math.sin(a) * r;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
                 ctx.fill();
                 ctx.shadowBlur = 0;
                 ctx.fillStyle = '#ffffff';
-                ctx.font = '900 10px Lato, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText('★', fragment.x, fragment.y + 4);
+                ctx.globalAlpha = 0.9;
+                ctx.beginPath();
+                ctx.arc(0, 0, 3, 0, Math.PI * 2);
+                ctx.fill();
                 ctx.restore();
             }
         }
@@ -4727,16 +4814,21 @@
             ctx.roundRect(mapX, mapY, mapW, mapH, 6);
             ctx.clip();
 
-            // Region color bands (horizontal strips by region)
+            // Region color bands (unique biome colors)
             const regionW = mapW / WORLD_REGION_NAMES.length;
             WORLD_REGION_COLORS.forEach((region, index) => {
                 const rx = mapX + index * regionW;
                 const g = ctx.createLinearGradient(rx, mapY, rx, mapY + mapH);
                 g.addColorStop(0, region.skyTop || region.page);
-                g.addColorStop(1, region.page);
+                g.addColorStop(0.55, region.page);
+                g.addColorStop(1, region.ground || region.page);
                 ctx.fillStyle = g;
-                ctx.globalAlpha = visitedWorldRegions.has(index) ? 0.95 : 0.55;
+                ctx.globalAlpha = visitedWorldRegions.has(index) ? 1 : 0.5;
                 ctx.fillRect(rx, mapY, regionW + 0.5, mapH);
+                // Accent tick at top of each region
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = region.accent;
+                ctx.fillRect(rx + 1, mapY, regionW - 1, 3);
             });
             ctx.globalAlpha = 1;
 
