@@ -4239,115 +4239,145 @@
             }
         }
 
+        let worldUpdrafts = [];
+        let worldBouncePads = [];
+
         function initializeOpenWorld() {
             worldWidth = Math.round(canvas.width * WORLD_WIDTH_VIEWPORTS);
             worldHeight = Math.round(canvas.height * WORLD_HEIGHT_VIEWPORTS);
-            worldFloorY = worldHeight - canvas.height * 0.18;
+            worldFloorY = worldHeight - canvas.height * 0.14;
             const floorY = worldFloorY;
             const regionWidth = worldWidth / WORLD_REGION_NAMES.length;
             const list = [];
             const collectedBeforeResize = worldFragments.map(fragment => fragment.collected);
             worldLandmarks = [];
             worldFragments = [];
+            worldUpdrafts = [];
+            worldBouncePads = [];
 
-            // Continuous but varied ground bands per region
             for (let region = 0; region < WORLD_REGION_NAMES.length; region++) {
                 const startX = region * regionWidth;
                 const colors = WORLD_REGION_COLORS[region];
-                let gx = startX + 8;
+
+                // 1. Continuous, seamless ground terrain with gentle elevation steps (no inescapable pits)
+                let gx = startX;
                 let step = 0;
-                while (gx < startX + regionWidth - 20) {
+                while (gx < startX + regionWidth - 10) {
                     const h = hashString(`g-${region}-${step}`);
-                    const w = canvas.width * (0.22 + (h % 40) / 100);
-                    const gap = canvas.width * (0.04 + (h % 18) / 200);
+                    const w = Math.min(canvas.width * (0.35 + (h % 35) / 100), startX + regionWidth - gx);
+                    const elevOffset = Math.sin((region * 3 + step) * 0.9) * 18;
                     list.push({
                         x: gx,
-                        y: floorY + ((h >> 3) % 7) - 3,
-                        w: Math.min(w, startX + regionWidth - gx - 8),
-                        h: 16 + (h % 6),
+                        y: floorY + elevOffset,
+                        w: w + 4,
+                        h: worldHeight - (floorY + elevOffset) + 40,
                         type: 'world-ground',
                         color: colors.ledge || colors.panel,
                         accent: colors.accent,
-                        region
+                        region,
+                        seed: h
                     });
-                    gx += w + gap;
+                    gx += w;
                     step++;
                 }
 
-                // Landmark placement — unique per region
-                const lx = startX + regionWidth * (0.35 + (region * 0.11) % 0.4);
+                // 2. Landmark placement per biome
+                const lx = startX + regionWidth * (0.38 + (region * 0.09) % 0.32);
                 worldLandmarks.push({
                     name: WORLD_REGION_NAMES[region],
                     x: lx,
-                    y: floorY - 40,
+                    y: floorY - 12,
                     color: colors.accent,
                     glow: colors.glow || colors.accent,
                     region,
                     visited: false
                 });
 
-                // Collectible fragments at irregular heights
-                const fragmentPositions = [0.1, 0.28, 0.52, 0.78, 0.91];
+                // 3. Thermal Updraft Wind Columns (let players soar all the way to the top of the sky)
+                const updraftPositions = [0.22, 0.56, 0.84];
+                updraftPositions.forEach((upPos, uIdx) => {
+                    const ux = startX + regionWidth * upPos;
+                    const topReach = canvas.height * (0.45 + ((uIdx + region) % 3) * 0.15);
+                    worldUpdrafts.push({
+                        x: ux - 34,
+                        y: topReach,
+                        w: 68,
+                        h: floorY - topReach,
+                        color: colors.glow || colors.accent,
+                        region
+                    });
+                });
+
+                // 4. Bounce / Launch Pads along the ground & mid-tiers
+                [0.14, 0.46, 0.72, 0.93].forEach((bpPos, bIdx) => {
+                    const bx = startX + regionWidth * bpPos;
+                    const by = bIdx % 2 === 0 ? floorY - 10 : floorY - canvas.height * 2.6;
+                    worldBouncePads.push({
+                        x: bx - 24,
+                        y: by,
+                        w: 48,
+                        h: 10,
+                        power: -1180,
+                        color: colors.accent,
+                        glow: colors.glow || colors.accent,
+                        region
+                    });
+                });
+
+                // 5. Collectible fragments spread from ground level to high sky islands
+                const fragmentPositions = [0.12, 0.34, 0.62, 0.86];
                 for (let fragment = 0; fragment < 4; fragment++) {
-                    const fp = fragmentPositions[(region + fragment * 2) % fragmentPositions.length];
+                    const fp = fragmentPositions[(region + fragment) % fragmentPositions.length];
                     const x = startX + regionWidth * fp;
                     const fragmentIndex = region * 4 + fragment;
-                    const h = hashString(`f-${region}-${fragment}`);
-                    const heightBand = 0.12 + ((h % 70) / 100) * 0.62;
+                    const heightBand = 0.08 + (fragment / 3.5) * 0.78;
+                    const fy = floorY - (floorY - canvas.height * 0.6) * heightBand;
                     worldFragments.push({
                         x,
-                        y: floorY - canvas.height * heightBand - 20,
+                        y: fy,
                         color: colors.glow || colors.accent,
                         collected: !!collectedBeforeResize[fragmentIndex]
                     });
-                }
-            }
-
-            // Organic floating ledges — clusters, arcs, asymmetric spans (no grid)
-            for (let region = 0; region < WORLD_REGION_NAMES.length; region++) {
-                const startX = region * regionWidth;
-                const colors = WORLD_REGION_COLORS[region];
-                const ledgeCount = 28 + (hashString(`c-${region}`) % 12);
-                for (let i = 0; i < ledgeCount; i++) {
-                    const h = hashString(`ledge-${region}-${i}`);
-                    const nx = (h % 1000) / 1000;
-                    const ny = ((h >> 4) % 1000) / 1000;
-                    // Bias toward interesting vertical distribution
-                    const yNorm = Math.pow(ny, 0.85);
-                    const x = startX + regionWidth * (0.04 + nx * 0.92);
-                    const y = floorY - canvas.height * (0.08 + yNorm * 0.72);
-                    const w = canvas.width * (0.08 + ((h >> 8) % 28) / 100);
-                    // Skip near-identical neighbors for variety
-                    if (list.some(p => Math.abs(p.x - x) < w * 0.5 && Math.abs(p.y - y) < 28)) continue;
+                    // Always place a scenic platform right beneath every collectible so every badge is reachable
                     list.push({
-                        x,
-                        y,
-                        w,
-                        h: 11 + (h % 5),
-                        type: 'world-ledge',
-                        color: colors.ledge || colors.panel,
-                        accent: colors.accent,
-                        region,
-                        seed: h
-                    });
-                }
-
-                // A few long “bridge” platforms per region
-                for (let b = 0; b < 4; b++) {
-                    const h = hashString(`bridge-${region}-${b}`);
-                    const x = startX + regionWidth * (0.08 + ((h % 80) / 100) * 0.7);
-                    const y = floorY - canvas.height * (0.2 + ((h >> 5) % 50) / 100);
-                    list.push({
-                        x,
-                        y,
-                        w: canvas.width * (0.28 + ((h >> 2) % 20) / 100),
-                        h: 13,
+                        x: x - 95,
+                        y: fy + 28,
+                        w: 190,
+                        h: 14,
                         type: 'world-bridge',
                         color: colors.ledge || colors.panel,
                         accent: colors.glow || colors.accent,
                         region,
-                        seed: h
+                        seed: fragmentIndex + 99
                     });
+                }
+
+                // 6. Multi-tier vertical exploration chains (bottom to top of the 14-viewport sky)
+                const tiers = 18;
+                const maxClimb = floorY - canvas.height * 0.55;
+                for (let tIdx = 0; tIdx < tiers; tIdx++) {
+                    const progress = (tIdx + 1) / (tiers + 1);
+                    const tierY = floorY - maxClimb * progress;
+                    const platformsInTier = 3;
+                    for (let p = 0; p < platformsInTier; p++) {
+                        const h = hashString(`tier-${region}-${tIdx}-${p}`);
+                        const wave = Math.sin(tIdx * 0.85 + p * 2.1 + region) * 0.12;
+                        const nx = ((p + 0.5) / platformsInTier) + wave + ((h % 100) - 50) / 700;
+                        const clampedNx = Math.max(0.03, Math.min(0.92, nx));
+                        const x = startX + regionWidth * clampedNx;
+                        const w = canvas.width * (0.14 + ((h >> 5) % 18) / 100);
+                        list.push({
+                            x,
+                            y: tierY + ((h % 40) - 20),
+                            w,
+                            h: 13,
+                            type: tIdx % 4 === 0 ? 'world-bridge' : 'world-ledge',
+                            color: colors.ledge || colors.panel,
+                            accent: colors.accent,
+                            region,
+                            seed: h
+                        });
+                    }
                 }
             }
 
@@ -4364,7 +4394,7 @@
                 adventureProgress.textContent = `${worldFragmentCount} / ${ADVENTURE_FRAGMENT_GOAL}`;
                 adventureProgressBar.style.width = `${worldFragmentCount / ADVENTURE_FRAGMENT_GOAL * 100}%`;
                 adventureObjective.textContent = `Collect ${ADVENTURE_FRAGMENT_GOAL} class badges`;
-                adventureHint.textContent = `${worldFragmentCount} found · look for badge cards`;
+                adventureHint.textContent = `${worldFragmentCount} found · ride updrafts & bounce pads to explore high & low`;
             } else if (regionsVisited < WORLD_REGION_VISITS_GOAL) {
                 adventureProgress.textContent = `${regionsVisited} / ${WORLD_REGION_VISITS_GOAL}`;
                 adventureProgressBar.style.width = `${regionsVisited / WORLD_REGION_VISITS_GOAL * 100}%`;
@@ -4379,22 +4409,47 @@
                 adventureProgress.textContent = 'DONE';
                 adventureProgressBar.style.width = '100%';
                 adventureObjective.textContent = 'Quest complete — dashboard unlocked!';
-                adventureHint.textContent = 'All sites explored. Keep platforming!';
+                adventureHint.textContent = 'All sites explored. Keep exploring everywhere!';
             }
         }
 
         function updateAdventureProgress() {
-            if (matchMode !== 'adventure' || !worldWidth) return;
+            if (arenaMap !== 'world' || !worldWidth) return;
             const playerX = localRunner.x + localRunner.w / 2;
             const playerY = localRunner.y + localRunner.h / 2;
+
+            // Apply Open World thermal updrafts & bounce pads to local player and bots in ALL modes on the world map
+            const explorers = [localRunner, ...(typeof getActiveBots === 'function' ? getActiveBots() : [])];
+            for (const ent of explorers) {
+                const ex = ent.x + ent.w / 2;
+                const ey = ent.y + ent.h / 2;
+                for (const up of worldUpdrafts) {
+                    if (ex >= up.x && ex <= up.x + up.w && ey >= up.y && ey <= up.y + up.h) {
+                        ent.vy = Math.max(-520, ent.vy - 42);
+                        ent.jumpsLeft = Math.max(1, ent.jumpsLeft);
+                        ent.fastFalling = false;
+                    }
+                }
+                for (const pad of worldBouncePads) {
+                    if (ent.vy >= 0 && ex >= pad.x - 6 && ex <= pad.x + pad.w + 6 &&
+                        ent.y + ent.h >= pad.y - 4 && ent.y + ent.h <= pad.y + pad.h + 14) {
+                        ent.vy = pad.power;
+                        ent.grounded = false;
+                        ent.jumpsLeft = 2;
+                        spawnParticles(pad.x + pad.w / 2, pad.y, pad.glow, 10);
+                    }
+                }
+            }
+
+            if (matchMode !== 'adventure') return;
             const regionIndex = Math.min(WORLD_REGION_NAMES.length - 1, Math.floor(playerX / (worldWidth / WORLD_REGION_NAMES.length)));
             visitedWorldRegions.add(regionIndex);
 
             for (const fragment of worldFragments) {
-                if (!fragment.collected && Math.hypot(playerX - fragment.x, playerY - fragment.y) < 34) {
+                if (!fragment.collected && Math.hypot(playerX - fragment.x, playerY - fragment.y) < 38) {
                     fragment.collected = true;
                     worldFragmentCount++;
-                    spawnParticles(fragment.x, fragment.y, fragment.color, 12);
+                    spawnParticles(fragment.x, fragment.y, fragment.color, 14);
                     showCanvasToast(`Class badge found! (${worldFragmentCount}/${ADVENTURE_FRAGMENT_GOAL})`);
                     updateAdventureHud();
                 }
@@ -4409,7 +4464,7 @@
                 localRunner.x + localRunner.w / 2 - wayfinder.x,
                 localRunner.y + localRunner.h / 2 - wayfinder.y
             );
-            if (distance > 68) {
+            if (distance > 76) {
                 showCanvasToast('Keep exploring the Class Directory to find the Help Desk.');
                 return;
             }
@@ -4419,7 +4474,7 @@
             }
             if (!adventureComplete) {
                 adventureComplete = true;
-                showCanvasToast('Quest complete! You found your way through the sites!');
+                showCanvasToast('Quest complete! You explored the entire world!');
                 updateAdventureHud();
             } else {
                 showCanvasToast('The Help Desk is open. Keep exploring!');
@@ -4430,19 +4485,19 @@
             if (arenaMap !== 'world') return;
             const targetX = localRunner.x + localRunner.w / 2 - canvas.width / 2;
             const targetY = localRunner.y + localRunner.h / 2 - canvas.height / 2;
-            worldCameraX += (Math.max(0, Math.min(worldWidth - canvas.width, targetX)) - worldCameraX) * 0.12;
-            worldCameraY += (Math.max(0, Math.min(worldHeight - canvas.height, targetY)) - worldCameraY) * 0.12;
+            worldCameraX += (Math.max(0, Math.min(worldWidth - canvas.width, targetX)) - worldCameraX) * 0.14;
+            worldCameraY += (Math.max(0, Math.min(worldHeight - canvas.height, targetY)) - worldCameraY) * 0.14;
         }
 
         function drawOpenWorld() {
             const regionWidth = worldWidth / WORLD_REGION_NAMES.length;
             const visibleLeft = worldCameraX - canvas.width * 0.25;
             const visibleRight = worldCameraX + canvas.width * 1.25;
-            const visibleTop = worldCameraY - 80;
-            const visibleBottom = worldCameraY + canvas.height + 80;
+            const visibleTop = worldCameraY - 120;
+            const visibleBottom = worldCameraY + canvas.height + 120;
             const t = performance.now() * 0.001;
 
-            // === SKY + BIOME BACKDROPS (unique per region, no repeated UI) ===
+            // === 1. SKY, CELESTIAL BODIES & PARALLAX HORIZON ===
             for (let region = 0; region < WORLD_REGION_NAMES.length; region++) {
                 const x0 = region * regionWidth;
                 const x1 = x0 + regionWidth;
@@ -4451,286 +4506,221 @@
                 const clipL = Math.max(x0, visibleLeft - 40);
                 const clipR = Math.min(x1, visibleRight + 40);
 
-                // Deep vertical sky gradient
-                const sky = ctx.createLinearGradient(0, worldCameraY - 20, 0, worldCameraY + canvas.height + 40);
-                sky.addColorStop(0, colors.skyTop || '#0b1224');
-                sky.addColorStop(0.45, colors.skyBot || colors.page);
+                // Full-world atmospheric sky gradient
+                const sky = ctx.createLinearGradient(0, 0, 0, worldHeight);
+                sky.addColorStop(0, '#040711');
+                sky.addColorStop(0.35, colors.skyTop || '#0b1224');
+                sky.addColorStop(0.78, colors.skyBot || colors.page);
                 sky.addColorStop(1, colors.ground || colors.page);
                 ctx.fillStyle = sky;
                 ctx.fillRect(clipL, 0, clipR - clipL, worldHeight);
 
-                // Soft vignette / haze
-                ctx.fillStyle = colors.haze || 'rgba(0,0,0,0.08)';
-                ctx.fillRect(clipL, 0, clipR - clipL, worldHeight);
+                // Biome celestial sun / moon halo
+                const sunX = x0 + regionWidth * 0.5 + (worldCameraX - x0) * 0.15;
+                const sunY = worldCameraY + canvas.height * 0.24;
+                if (sunX > visibleLeft - 180 && sunX < visibleRight + 180) {
+                    const sunGlow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 170);
+                    sunGlow.addColorStop(0, (colors.glow || colors.accent) + '66');
+                    sunGlow.addColorStop(0.45, (colors.accent) + '22');
+                    sunGlow.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = sunGlow;
+                    ctx.beginPath();
+                    ctx.arc(sunX, sunY, 170, 0, Math.PI * 2);
+                    ctx.fill();
 
-                // Stars / embers (seeded, different density per biome)
-                const starCount = colors.dark ? 55 : 28;
+                    ctx.fillStyle = colors.glow || '#ffffff';
+                    ctx.globalAlpha = 0.28;
+                    ctx.beginPath();
+                    ctx.arc(sunX, sunY, 34, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+                }
+
+                // Twinkling stars across upper & mid atmosphere
                 ctx.save();
-                for (let s = 0; s < starCount; s++) {
+                for (let s = 0; s < 65; s++) {
                     const h = hashString(`star-${region}-${s}`);
                     const sx = x0 + ((h % 997) / 997) * regionWidth;
-                    const sy = ((h >> 3) % 997) / 997 * worldHeight * 0.85;
+                    const sy = ((h >> 3) % 997) / 997 * worldFloorY * 0.92;
                     if (sx < visibleLeft || sx > visibleRight || sy < visibleTop || sy > visibleBottom) continue;
-                    const tw = 0.45 + 0.55 * Math.abs(Math.sin(t * (0.6 + (h % 5) * 0.15) + s));
-                    ctx.globalAlpha = tw * (colors.dark ? 0.9 : 0.5);
-                    ctx.fillStyle = s % 7 === 0 ? (colors.glow || '#fff') : '#ffffff';
-                    const r = 0.7 + (h % 4) * 0.45;
+                    const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * (0.7 + (h % 5) * 0.2) + s));
+                    ctx.globalAlpha = tw * 0.85;
+                    ctx.fillStyle = s % 5 === 0 ? (colors.glow || '#fff') : '#ffffff';
                     ctx.beginPath();
-                    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+                    ctx.arc(sx, sy, 0.8 + (h % 3) * 0.55, 0, Math.PI * 2);
                     ctx.fill();
                 }
                 ctx.restore();
 
-                // Aurora / nebula ribbons (region-specific shapes)
+                // Parallax distant mountain & spire ridge
                 ctx.save();
-                ctx.globalAlpha = 0.18;
-                for (let a = 0; a < 3; a++) {
-                    const h = hashString(`aurora-${region}-${a}`);
-                    const baseY = worldCameraY + canvas.height * (0.12 + a * 0.18);
-                    const amp = canvas.height * (0.04 + (h % 20) / 200);
-                    ctx.strokeStyle = a % 2 ? (colors.glow || colors.accent) : colors.accent;
-                    ctx.lineWidth = 18 + (h % 14);
+                ctx.fillStyle = colors.header || '#16213e';
+                ctx.globalAlpha = 0.55;
+                ctx.beginPath();
+                ctx.moveTo(clipL, worldFloorY + 20);
+                const ridgeStep = 90;
+                for (let rx = Math.floor(clipL / ridgeStep) * ridgeStep; rx <= clipR + ridgeStep; rx += ridgeStep) {
+                    const rh = hashString(`ridge-${region}-${Math.floor(rx / ridgeStep)}`);
+                    const peakY = worldFloorY - canvas.height * (0.28 + (rh % 42) / 100);
+                    ctx.lineTo(rx, peakY);
+                }
+                ctx.lineTo(clipR + ridgeStep, worldFloorY + 20);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+
+                // Subtle biome banner title in the sky
+                ctx.save();
+                ctx.globalAlpha = 0.08;
+                ctx.fillStyle = colors.glow || '#ffffff';
+                ctx.font = `900 ${Math.max(30, canvas.height * 0.065)}px Lato, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillText(WORLD_REGION_NAMES[region].toUpperCase(), x0 + regionWidth * 0.5, worldCameraY + canvas.height * 0.16);
+                ctx.restore();
+            }
+
+            // === 2. THERMAL UPDRAFT WIND TUNNELS ===
+            for (const up of worldUpdrafts) {
+                if (up.x + up.w < visibleLeft || up.x > visibleRight ||
+                    up.y + up.h < visibleTop || up.y > visibleBottom) continue;
+                ctx.save();
+                const grad = ctx.createLinearGradient(up.x, up.y + up.h, up.x, up.y);
+                grad.addColorStop(0, up.color + '28');
+                grad.addColorStop(0.5, up.color + '14');
+                grad.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(up.x, up.y, up.w, up.h);
+
+                // Rising wind ribbons
+                ctx.strokeStyle = up.color;
+                ctx.lineWidth = 1.6;
+                for (let w = 0; w < 4; w++) {
+                    const wx = up.x + 12 + w * 14;
+                    const offset = ((t * 190 + w * 70) % 140);
+                    ctx.globalAlpha = 0.32;
                     ctx.beginPath();
-                    const step = 28;
-                    for (let px = clipL; px <= clipR; px += step) {
-                        const local = (px - x0) / regionWidth;
-                        const yy = baseY + Math.sin(local * Math.PI * (2 + a) + t * 0.35 + region) * amp
-                            + Math.sin(local * 9 + t * 0.2) * amp * 0.35;
-                        if (px === clipL) ctx.moveTo(px, yy);
-                        else ctx.lineTo(px, yy);
+                    for (let wy = Math.min(up.y + up.h, visibleBottom); wy >= Math.max(up.y, visibleTop); wy -= 28) {
+                        const phase = (wy + offset) * 0.04;
+                        const px = wx + Math.sin(phase) * 5;
+                        if (wy === Math.min(up.y + up.h, visibleBottom)) ctx.moveTo(px, wy);
+                        else ctx.lineTo(px, wy);
                     }
                     ctx.stroke();
                 }
                 ctx.restore();
-
-                // Distant floating silhouettes — unique silhouettes, not UI cards
-                ctx.save();
-                ctx.globalAlpha = 0.12;
-                for (let i = 0; i < 9; i++) {
-                    const h = hashString(`sil-${region}-${i}`);
-                    const sx = x0 + regionWidth * (0.05 + ((h % 90) / 100) * 0.9);
-                    if (sx < visibleLeft - 80 || sx > visibleRight + 80) continue;
-                    const sy = worldFloorY - canvas.height * (0.25 + ((h >> 4) % 50) / 100);
-                    const sw = canvas.width * (0.04 + ((h >> 6) % 18) / 200);
-                    const sh = canvas.height * (0.12 + ((h >> 2) % 25) / 100);
-                    ctx.fillStyle = colors.glow || colors.accent;
-                    // Varied shapes: spire, dome, block, crystal
-                    const shape = h % 4;
-                    if (shape === 0) {
-                        ctx.beginPath();
-                        ctx.moveTo(sx, sy);
-                        ctx.lineTo(sx + sw * 0.5, sy - sh);
-                        ctx.lineTo(sx + sw, sy);
-                        ctx.closePath();
-                        ctx.fill();
-                    } else if (shape === 1) {
-                        ctx.beginPath();
-                        ctx.ellipse(sx + sw / 2, sy - sh * 0.35, sw / 2, sh * 0.45, 0, 0, Math.PI * 2);
-                        ctx.fill();
-                        ctx.fillRect(sx + sw * 0.25, sy - sh * 0.2, sw * 0.5, sh * 0.25);
-                    } else if (shape === 2) {
-                        ctx.fillRect(sx, sy - sh, sw, sh);
-                        ctx.fillRect(sx - sw * 0.2, sy - sh * 0.55, sw * 1.4, sh * 0.12);
-                    } else {
-                        ctx.beginPath();
-                        ctx.moveTo(sx + sw / 2, sy - sh);
-                        ctx.lineTo(sx + sw, sy - sh * 0.3);
-                        ctx.lineTo(sx + sw * 0.7, sy);
-                        ctx.lineTo(sx + sw * 0.3, sy);
-                        ctx.lineTo(sx, sy - sh * 0.3);
-                        ctx.closePath();
-                        ctx.fill();
-                    }
-                }
-                ctx.restore();
-
-                // Soft ground glow band
-                const groundGlow = ctx.createLinearGradient(0, worldFloorY - 80, 0, worldFloorY + 40);
-                groundGlow.addColorStop(0, 'rgba(0,0,0,0)');
-                groundGlow.addColorStop(0.6, colors.haze || 'rgba(0,0,0,0.1)');
-                groundGlow.addColorStop(1, colors.ground || colors.page);
-                ctx.fillStyle = groundGlow;
-                ctx.fillRect(clipL, worldFloorY - 80, clipR - clipL, 140);
-
-                // Region name watermark (subtle, once per region)
-                ctx.save();
-                ctx.globalAlpha = 0.07;
-                ctx.fillStyle = colors.glow || '#ffffff';
-                ctx.font = `900 ${Math.max(28, canvas.height * 0.06)}px Lato, sans-serif`;
-                ctx.textAlign = 'center';
-                ctx.fillText(WORLD_REGION_NAMES[region].toUpperCase(), x0 + regionWidth * 0.5, worldCameraY + canvas.height * 0.2);
-                ctx.restore();
             }
 
-            // === PLATFORMS — stylized islands / bridges, no UI chrome ===
+            // === 3. PLATFORMS & TERRAIN ===
             for (const platform of worldPlatforms) {
                 if (platform.x + platform.w < visibleLeft || platform.x > visibleRight ||
                     platform.y + platform.h < visibleTop || platform.y > visibleBottom) continue;
                 const colors = WORLD_REGION_COLORS[platform.region != null ? platform.region : 0];
-                ctx.save();
-
-                // Soft shadow
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-                ctx.beginPath();
-                ctx.ellipse(platform.x + platform.w / 2, platform.y + platform.h + 6, platform.w * 0.48, 5 + platform.h * 0.15, 0, 0, Math.PI * 2);
-                ctx.fill();
-
                 const isBridge = platform.type === 'world-bridge';
                 const isGround = platform.type === 'world-ground';
                 const body = platform.color || colors.ledge || '#f4efe6';
                 const accent = platform.accent || colors.accent;
 
-                // Main body
-                const pg = ctx.createLinearGradient(platform.x, platform.y - 2, platform.x, platform.y + platform.h + 4);
-                pg.addColorStop(0, body);
-                pg.addColorStop(1, isGround ? (colors.ground || '#2a3550') : body);
-                ctx.fillStyle = pg;
-                ctx.beginPath();
-                if (isBridge) {
-                    ctx.roundRect(platform.x, platform.y, platform.w, platform.h, 5);
-                } else if (isGround) {
-                    ctx.roundRect(platform.x, platform.y, platform.w, platform.h + 4, [8, 8, 2, 2]);
-                } else {
-                    // Floating island silhouette
-                    const mid = platform.x + platform.w / 2;
-                    ctx.moveTo(platform.x + 4, platform.y + 2);
-                    ctx.quadraticCurveTo(mid, platform.y - 4, platform.x + platform.w - 4, platform.y + 2);
-                    ctx.lineTo(platform.x + platform.w - 2, platform.y + platform.h);
-                    ctx.quadraticCurveTo(mid, platform.y + platform.h + 6, platform.x + 2, platform.y + platform.h);
-                    ctx.closePath();
-                }
-                ctx.fill();
+                ctx.save();
+                if (isGround) {
+                    // Deep layered earth + glowing biome turf cap
+                    const earthGrad = ctx.createLinearGradient(0, platform.y, 0, platform.y + 180);
+                    earthGrad.addColorStop(0, colors.ground || '#1e293b');
+                    earthGrad.addColorStop(1, '#070b14');
+                    ctx.fillStyle = earthGrad;
+                    ctx.fillRect(platform.x, platform.y, platform.w, platform.h);
 
-                // Accent rim / energy edge
-                ctx.strokeStyle = accent;
-                ctx.globalAlpha = 0.85;
-                ctx.lineWidth = isBridge ? 2.5 : 2;
-                ctx.beginPath();
-                if (isBridge || isGround) {
-                    ctx.moveTo(platform.x + 6, platform.y + 1);
-                    ctx.lineTo(platform.x + platform.w - 6, platform.y + 1);
+                    // Top glowing turf/stone cap
+                    ctx.fillStyle = body;
+                    ctx.fillRect(platform.x, platform.y, platform.w, 10);
+                    ctx.fillStyle = accent;
+                    ctx.fillRect(platform.x, platform.y, platform.w, 3);
                 } else {
-                    const mid = platform.x + platform.w / 2;
-                    ctx.moveTo(platform.x + 6, platform.y + 3);
-                    ctx.quadraticCurveTo(mid, platform.y - 3, platform.x + platform.w - 6, platform.y + 3);
-                }
-                ctx.stroke();
-                ctx.globalAlpha = 1;
-
-                // Tiny glow motes on some platforms
-                if (!isGround && (platform.seed || 0) % 5 === 0) {
-                    ctx.fillStyle = colors.glow || accent;
-                    ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 2 + platform.x * 0.01);
+                    // Underside rock/crystal taper for floating islands
+                    ctx.fillStyle = colors.ground || '#1e293b';
                     ctx.beginPath();
-                    ctx.arc(platform.x + platform.w * 0.3, platform.y - 6, 2.2, 0, Math.PI * 2);
-                    ctx.arc(platform.x + platform.w * 0.7, platform.y - 4, 1.6, 0, Math.PI * 2);
+                    ctx.moveTo(platform.x + 8, platform.y + platform.h - 2);
+                    ctx.lineTo(platform.x + platform.w * 0.3, platform.y + platform.h + 14);
+                    ctx.lineTo(platform.x + platform.w * 0.55, platform.y + platform.h + 20);
+                    ctx.lineTo(platform.x + platform.w * 0.8, platform.y + platform.h + 11);
+                    ctx.lineTo(platform.x + platform.w - 8, platform.y + platform.h - 2);
+                    ctx.closePath();
                     ctx.fill();
-                    ctx.globalAlpha = 1;
+
+                    // Platform deck
+                    ctx.fillStyle = body;
+                    ctx.beginPath();
+                    ctx.roundRect(platform.x, platform.y, platform.w, platform.h, isBridge ? 5 : 7);
+                    ctx.fill();
+
+                    // Glowing top trim
+                    ctx.fillStyle = accent;
+                    ctx.fillRect(platform.x + 4, platform.y, platform.w - 8, 3);
                 }
                 ctx.restore();
             }
 
-            // === LANDMARKS — unique monumental structures ===
+            // === 4. BOUNCE PADS ===
+            for (const pad of worldBouncePads) {
+                if (pad.x + pad.w < visibleLeft || pad.x > visibleRight ||
+                    pad.y + pad.h < visibleTop || pad.y > visibleBottom) continue;
+                const bounceAnim = Math.sin(t * 5 + pad.x * 0.01) * 2;
+                ctx.save();
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.roundRect(pad.x, pad.y + 3, pad.w, pad.h, 4);
+                ctx.fill();
+
+                ctx.fillStyle = pad.glow;
+                ctx.shadowColor = pad.glow;
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.roundRect(pad.x + 3, pad.y + bounceAnim, pad.w - 6, 5, 3);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // === 5. LANDMARKS ===
             for (let li = 0; li < worldLandmarks.length; li++) {
                 const landmark = worldLandmarks[li];
-                if (landmark.x < visibleLeft - 60 || landmark.x > visibleRight + 60) continue;
+                if (landmark.x < visibleLeft - 80 || landmark.x > visibleRight + 80) continue;
                 const colors = WORLD_REGION_COLORS[landmark.region != null ? landmark.region : li];
                 const isHelpDesk = li === worldLandmarks.length - 1;
                 const pulse = 0.5 + 0.5 * Math.sin(t * 1.8 + li);
+
                 ctx.save();
                 ctx.translate(landmark.x, landmark.y);
 
-                // Glow aura
-                const aura = ctx.createRadialGradient(0, -30, 4, 0, -30, 70);
-                aura.addColorStop(0, (landmark.glow || landmark.color) + '88');
+                const aura = ctx.createRadialGradient(0, -35, 6, 0, -35, 85);
+                aura.addColorStop(0, (landmark.glow || landmark.color) + '99');
                 aura.addColorStop(1, 'rgba(0,0,0,0)');
                 ctx.fillStyle = aura;
-                ctx.globalAlpha = 0.35 + pulse * 0.2;
+                ctx.globalAlpha = 0.4 + pulse * 0.25;
                 ctx.beginPath();
-                ctx.arc(0, -30, 70, 0, Math.PI * 2);
+                ctx.arc(0, -35, 85, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.globalAlpha = 1;
 
-                // Base plinth
                 ctx.fillStyle = colors.ledge || '#f4efe6';
                 ctx.beginPath();
-                ctx.roundRect(-36, -8, 72, 18, 6);
+                ctx.roundRect(-40, -8, 80, 18, 6);
                 ctx.fill();
-                ctx.fillStyle = landmark.color;
-                ctx.fillRect(-28, -6, 56, 4);
 
-                // Structure body — different silhouette per region index
                 ctx.fillStyle = colors.panel || '#ffffff';
-                if (li === 0) {
-                    // Academic tower
-                    ctx.fillRect(-14, -78, 28, 70);
-                    ctx.beginPath();
-                    ctx.moveTo(-20, -78);
-                    ctx.lineTo(0, -108);
-                    ctx.lineTo(20, -78);
-                    ctx.closePath();
-                    ctx.fill();
-                    ctx.fillStyle = landmark.color;
-                    ctx.fillRect(-10, -70, 8, 12);
-                    ctx.fillRect(2, -55, 8, 12);
-                } else if (li === 1) {
-                    // Autumn arch
-                    ctx.beginPath();
-                    ctx.arc(0, -20, 32, Math.PI, 0);
-                    ctx.lineTo(28, -8);
-                    ctx.lineTo(-28, -8);
-                    ctx.closePath();
-                    ctx.fill();
-                    ctx.fillStyle = landmark.color;
-                    ctx.fillRect(-34, -28, 10, 24);
-                    ctx.fillRect(24, -28, 10, 24);
-                } else if (li === 2) {
-                    // Tech monolith
-                    ctx.fillStyle = '#0d1117';
-                    ctx.fillRect(-18, -90, 36, 82);
-                    ctx.strokeStyle = landmark.color;
-                    ctx.lineWidth = 2;
-                    ctx.strokeRect(-18, -90, 36, 82);
-                    ctx.fillStyle = landmark.color;
-                    ctx.globalAlpha = 0.5 + pulse * 0.4;
-                    for (let r = 0; r < 4; r++) ctx.fillRect(-12, -78 + r * 16, 24, 4);
-                    ctx.globalAlpha = 1;
-                } else if (li === 3) {
-                    // Garden spire
-                    ctx.beginPath();
-                    ctx.moveTo(0, -100);
-                    ctx.lineTo(22, -20);
-                    ctx.lineTo(10, -20);
-                    ctx.lineTo(10, -8);
-                    ctx.lineTo(-10, -8);
-                    ctx.lineTo(-10, -20);
-                    ctx.lineTo(-22, -20);
-                    ctx.closePath();
-                    ctx.fill();
-                    ctx.fillStyle = landmark.color;
-                    ctx.beginPath();
-                    ctx.arc(0, -55, 10, 0, Math.PI * 2);
-                    ctx.fill();
-                } else {
-                    // Directory portal
-                    ctx.beginPath();
-                    ctx.roundRect(-26, -88, 52, 80, 12);
-                    ctx.fill();
-                    ctx.strokeStyle = landmark.color;
-                    ctx.lineWidth = 3;
-                    ctx.stroke();
-                    ctx.fillStyle = landmark.color;
-                    ctx.globalAlpha = 0.4 + pulse * 0.35;
-                    ctx.beginPath();
-                    ctx.arc(0, -48, 16, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.globalAlpha = 1;
-                }
-
-                // Label
-                ctx.fillStyle = 'rgba(15,23,42,0.75)';
                 ctx.beginPath();
-                ctx.roundRect(-48, 14, 96, 22, 8);
+                ctx.roundRect(-24, -92, 48, 84, 10);
+                ctx.fill();
+                ctx.strokeStyle = landmark.color;
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                ctx.fillStyle = landmark.color;
+                ctx.beginPath();
+                ctx.arc(0, -52, 15 + pulse * 3, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(15,23,42,0.85)';
+                ctx.beginPath();
+                ctx.roundRect(-54, 14, 108, 22, 8);
                 ctx.fill();
                 ctx.fillStyle = '#ffffff';
                 ctx.font = '900 9px Lato, sans-serif';
@@ -4739,20 +4729,20 @@
                 ctx.restore();
             }
 
-            // === FRAGMENTS (collectibles) — crystalline stars ===
+            // === 6. COLLECTIBLE CLASS BADGES ===
             for (const fragment of worldFragments) {
                 if (fragment.collected || fragment.x < visibleLeft || fragment.x > visibleRight) continue;
                 if (fragment.y < visibleTop || fragment.y > visibleBottom) continue;
-                const pulse = 8 + Math.sin(t * 3 + fragment.x * 0.02) * 3;
+                const pulse = 9 + Math.sin(t * 3.2 + fragment.x * 0.02) * 3;
                 ctx.save();
                 ctx.translate(fragment.x, fragment.y);
-                ctx.rotate(t * 0.6 + fragment.x * 0.001);
+                ctx.rotate(t * 0.8);
                 ctx.shadowColor = fragment.color;
-                ctx.shadowBlur = 16;
+                ctx.shadowBlur = 18;
                 ctx.fillStyle = fragment.color;
                 ctx.beginPath();
-                for (let i = 0; i < 5; i++) {
-                    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+                for (let i = 0; i < 8; i++) {
+                    const a = (i / 8) * Math.PI * 2;
                     const r = i % 2 === 0 ? pulse : pulse * 0.45;
                     const px = Math.cos(a) * r;
                     const py = Math.sin(a) * r;
@@ -4761,12 +4751,6 @@
                 }
                 ctx.closePath();
                 ctx.fill();
-                ctx.shadowBlur = 0;
-                ctx.fillStyle = '#ffffff';
-                ctx.globalAlpha = 0.9;
-                ctx.beginPath();
-                ctx.arc(0, 0, 3, 0, Math.PI * 2);
-                ctx.fill();
                 ctx.restore();
             }
         }
@@ -4774,9 +4758,8 @@
         function drawWorldMinimap() {
             if (arenaMap !== 'world' || !worldWidth || !worldHeight) return;
 
-            // Aspect-correct 2D minimap (X and Y)
-            const maxW = Math.min(220, canvas.width * 0.28);
-            const maxH = Math.min(150, canvas.height * 0.28);
+            const maxW = Math.min(230, canvas.width * 0.29);
+            const maxH = Math.min(155, canvas.height * 0.29);
             const worldAspect = worldWidth / worldHeight;
             let width = maxW;
             let height = width / worldAspect;
@@ -4793,128 +4776,81 @@
             const mapH = height - 22;
 
             ctx.save();
-            // Panel background
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-            ctx.strokeStyle = 'rgba(199, 205, 209, 0.35)';
+            ctx.fillStyle = 'rgba(10, 15, 28, 0.86)';
+            ctx.strokeStyle = 'rgba(199, 205, 209, 0.4)';
             ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.roundRect(x, y, width, height + 4, 12);
             ctx.fill();
             ctx.stroke();
 
-            // Title
             ctx.font = '700 9px Lato, sans-serif';
             ctx.textAlign = 'left';
-            ctx.fillStyle = 'rgba(255,255,255,0.92)';
+            ctx.fillStyle = 'rgba(255,255,255,0.95)';
             ctx.fillText('OPEN WORLD', x + 10, y + 12);
 
-            // Clip to map area
             ctx.save();
             ctx.beginPath();
             ctx.roundRect(mapX, mapY, mapW, mapH, 6);
             ctx.clip();
 
-            // Region color bands (unique biome colors)
             const regionW = mapW / WORLD_REGION_NAMES.length;
             WORLD_REGION_COLORS.forEach((region, index) => {
                 const rx = mapX + index * regionW;
                 const g = ctx.createLinearGradient(rx, mapY, rx, mapY + mapH);
-                g.addColorStop(0, region.skyTop || region.page);
-                g.addColorStop(0.55, region.page);
+                g.addColorStop(0, '#050814');
+                g.addColorStop(0.55, region.skyBot || region.page);
                 g.addColorStop(1, region.ground || region.page);
                 ctx.fillStyle = g;
-                ctx.globalAlpha = visitedWorldRegions.has(index) ? 1 : 0.5;
                 ctx.fillRect(rx, mapY, regionW + 0.5, mapH);
-                // Accent tick at top of each region
-                ctx.globalAlpha = 1;
                 ctx.fillStyle = region.accent;
                 ctx.fillRect(rx + 1, mapY, regionW - 1, 3);
             });
-            ctx.globalAlpha = 1;
 
-            // Soft region dividers
-            ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-            ctx.lineWidth = 1;
-            for (let i = 1; i < WORLD_REGION_NAMES.length; i++) {
-                const dx = mapX + i * regionW;
-                ctx.beginPath();
-                ctx.moveTo(dx, mapY);
-                ctx.lineTo(dx, mapY + mapH);
-                ctx.stroke();
-            }
-
-            // Ground line hint near bottom
-            ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-            ctx.beginPath();
-            ctx.moveTo(mapX, mapY + mapH * 0.82);
-            ctx.lineTo(mapX + mapW, mapY + mapH * 0.82);
-            ctx.stroke();
-
-            // Camera viewport rectangle (shows current view on both axes)
-            const vx = mapX + (worldCameraX / worldWidth) * mapW;
-            const vy = mapY + (worldCameraY / worldHeight) * mapH;
-            const vw = Math.max(4, (canvas.width / worldWidth) * mapW);
-            const vh = Math.max(4, (canvas.height / worldHeight) * mapH);
-            ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-            ctx.lineWidth = 1.25;
-            ctx.strokeRect(vx, vy, vw, vh);
-            ctx.fillStyle = 'rgba(255,255,255,0.06)';
-            ctx.fillRect(vx, vy, vw, vh);
-
-            // Helper: world -> minimap
             const toMini = (wx, wy) => ({
                 mx: mapX + (wx / worldWidth) * mapW,
                 my: mapY + (wy / worldHeight) * mapH
             });
 
-            // Remote players (everyone can see everyone)
+            // Show uncollected badges on minimap so players can explore everywhere to find them
+            for (const f of worldFragments) {
+                if (f.collected) continue;
+                const p = toMini(f.x, f.y);
+                ctx.fillStyle = f.color || '#fde047';
+                ctx.beginPath();
+                ctx.arc(p.mx, p.my, 2.2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Camera viewport frame
+            const vx = mapX + (worldCameraX / worldWidth) * mapW;
+            const vy = mapY + (worldCameraY / worldHeight) * mapH;
+            const vw = Math.max(4, (canvas.width / worldWidth) * mapW);
+            const vh = Math.max(4, (canvas.height / worldHeight) * mapH);
+            ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+            ctx.lineWidth = 1.25;
+            ctx.strokeRect(vx, vy, vw, vh);
+
+            // Remote players
             for (const rp of remotePlayers.values()) {
                 const p = toMini(rp.x + (rp.w || 14) / 2, rp.y + (rp.h || 18) / 2);
                 ctx.fillStyle = rp.bodyColor || rp.scarfColor || '#93c5fd';
                 ctx.beginPath();
                 ctx.arc(p.mx, p.my, 3.2, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-                ctx.lineWidth = 1;
-                ctx.stroke();
             }
 
-            // CPU bots (optional presence)
-            for (const bot of (typeof getActiveBots === 'function' ? getActiveBots() : [])) {
-                if (bot.isDummy) continue;
-                const p = toMini(bot.x + bot.w / 2, bot.y + bot.h / 2);
-                ctx.fillStyle = bot.bodyColor || '#94a3b8';
-                ctx.globalAlpha = 0.85;
-                ctx.beginPath();
-                ctx.arc(p.mx, p.my, 2.4, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.globalAlpha = 1;
-            }
+            // Local player
+            const lp = toMini(localRunner.x + localRunner.w / 2, localRunner.y + localRunner.h / 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(lp.mx, lp.my, 4.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = localRunner.bodyColor || '#1c5c43';
+            ctx.arc(lp.mx, lp.my, 2.4, 0, Math.PI * 2);
+            ctx.fill();
 
-            // Local player — brightest marker
-            {
-                const p = toMini(localRunner.x + localRunner.w / 2, localRunner.y + localRunner.h / 2);
-                ctx.fillStyle = '#ffffff';
-                ctx.shadowColor = 'rgba(255,255,255,0.7)';
-                ctx.shadowBlur = 8;
-                ctx.beginPath();
-                ctx.arc(p.mx, p.my, 4.2, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.shadowBlur = 0;
-                ctx.fillStyle = localRunner.bodyColor || '#1c5c43';
-                ctx.beginPath();
-                ctx.arc(p.mx, p.my, 2.4, 0, Math.PI * 2);
-                ctx.fill();
-            }
-
-            ctx.restore(); // end clip
-
-            // Tiny legend
-            ctx.font = '600 8px Lato, sans-serif';
-            ctx.fillStyle = 'rgba(255,255,255,0.55)';
-            ctx.textAlign = 'right';
-            ctx.fillText('you · others', x + width - 10, y + 12);
-
+            ctx.restore();
             ctx.restore();
         }
 
