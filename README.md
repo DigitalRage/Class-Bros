@@ -17,6 +17,15 @@ Open the secret UCAS button to launch the game. Choose a fighter, stage, and mat
 
 Open **Settings** to rebind controls. Bindings are saved on this device. Touch controls are shown on mobile and coarse-pointer screens, and gamepads are supported.
 
+### Isometric RPG controls
+
+- WASD / Arrow keys: move; Space: jump
+- Z: weapon attack; C: heavy attack; X: character technique
+- F: use a nearby layer gate or collect nearby loot
+- I: inventory; J: quests; K: skill tree
+- Use the **Mode** panel to choose Campaign, Co-op Expedition, Rift Survival, or Wayfarer Training. Use **Class** to select a character path.
+- RPG character, inventory, experience, Level Orbs, unlocked weapons, and skill branches save in the browser's local storage on that device.
+
 ## Music
 
 The optional music player is available in **Settings → Music player**. It supports track selection, play/pause, previous/next, seek, volume, mute, shuffle, playlist/track/off loop modes, and an optional top-left mini player. Music can be played on either stage.
@@ -31,16 +40,20 @@ Tracks are read from `assets/music/`. The game attempts to discover MP3s from a 
 - Remote player positions and animation states are synchronized, and Tag/Fight modes use separate room channels.
 - The HUD includes fighter selection, host stage/mode controls, rooms, player customization, and training dummy reset.
 - Choose **Adventure** from the mode picker to platform through a giant school-web dashboard: Canvas courses, myUVU, GitHub Campus, Aspire Learning, and a class directory. The 25-by-8-viewport world is filled with course cards, menus, filters, and difficult platform routes; collect five class badges, visit every site, and reach the Help Desk. Use **A/D** to move, **Space** to jump, and **E** at the Help Desk to interact. Touch players can use **TALK**.
-- Choose **Isometric** from the mode picker (or cycle to **Isometric World** with the map button) to explore and battle across a 2.5D isometric 7200×7200 procedural island with eight biomes, extruded elevation cliffs, environmental props, and five interactive shrines.
-- **Isometric Performance Engine**: Precomputes the 7200×7200 island terrain grid, biome colors, extruded cliff heights, and offscreen prop sprites at startup with spatial-chunk culling and zero-allocation depth sorting for smooth 60+ FPS gameplay.
-- **Rust/WebAssembly + Pre-Baked Geometry Sectors**: Isometric mode compiles a standalone `no_std` WebAssembly linear-memory terrain-sampling and platform-physics kernel (embedded directly in `index.html` so it runs natively on stock/static hosting, with full Rust source included under `rust-iso-engine/`) and pre-bakes 10×10 extruded isometric terrain sectors onto offscreen canvases to reduce ~1,800+ per-frame polygon draws down to a handful of GPU-accelerated `drawImage` blits.
+- Choose **Isometric** from the mode picker to enter a separate open-world RPG mode. The 72,000×72,000 world is 100× the area of the previous 7,200×7,200 island and retains eight biomes, elevation cliffs, props, and shrines.
+- Isometric RPG has four expedition styles: **Campaign**, **Co-op Expedition**, **Rift Survival**, and **Wayfarer Training**. Its character paths are Vanguard, Ranger, Arcanist, Warden, and Duelist, each with a unique technique.
+- Equip six weapon families as they are discovered: sword, greatsword, daggers, bow, staff, and spear. Isometric combat uses **Z** for a weapon attack, **C** for a heavy attack, and **X** for the character technique; legacy Smash attacks are disabled in this mode.
+- Defeated enemies grant experience and monster materials. Level-ups award spendable **Level Orbs**. The Might, Vitality, Mastery, and Fortune skill branches are sequential; refunding any unlocked node also refunds every downstream node in that same branch.
+- **Inventory / quests / skill tree** are available from the isometric HUD or with **I / J / K**. **F** interacts with portals and collects nearby loot. A violet gate enters the Hollow Below, and a cyan gate reaches the Aether Reach. Each layer has its own enemies and bosses; player sprites are drawn above the layer geometry to preserve visibility.
+- Co-op expedition uses the existing room-based player synchronization and relays weapon attack events between clients. This is an early browser prototype: enemy state and loot are locally simulated rather than backed by a server-authoritative shared world, so it is not yet a production MMO persistence system.
+- The isometric renderer precomputes terrain, biome colors, extruded cliffs, and offscreen prop sprites with spatial-chunk culling and pre-baked sectors. The Rust/WASM kernel remains an optional acceleration layer; the JavaScript fallback keeps the game playable on stock browsers and static hosting.
 
 
 ## 7200×7200 Rust engine upgrade
 
-The isometric island now uses a 120×120 tile grid (121×121 terrain vertices), 24×24 spatial prop chunks, and 12×12 pre-baked 10×10-tile terrain sectors. The world keeps the existing 60-unit tile spacing and 68×34 isometric tile geometry while increasing vertical elevation projection to 64. Shrine locations have been scaled into the larger world.
+The isometric island now uses a 120×120 tile grid (121×121 terrain vertices) across a 72,000×72,000 world, with 600-unit world spacing, 24×24 spatial prop chunks, and 12×12 pre-baked 10×10-tile terrain sectors. The world keeps the existing 68×34 isometric tile geometry while scaling movement, terrain sampling, prop spacing, collision footprints, and shrine locations for the 10× linear expansion.
 
-The Rust source in `rust-iso-engine/src/lib.rs` exports terrain sampling, isometric projection, and moving-platform physics. The JS typed-array uploads use the same fixed offsets documented in that source. To compile and embed the optimized WASM kernel, install Rust and run `rust-iso-engine/build_wasm.sh` from the project root (or execute the script from its own directory). The script creates `assets/wasm/iso_engine.wasm` and embeds the fresh binary into `index.html`. Until that build step is run, the game uses its JavaScript terrain-sampling fallback; the previous 70×70 WASM binary is intentionally not loaded because its memory layout is incompatible with the upgraded grid.
+The Rust source in `rust-iso-engine/src/lib.rs` exports terrain sampling, isometric projection, and moving-platform physics using the same 72,000-unit world scale. The JS typed-array uploads use the same fixed offsets documented in that source. To compile and embed the optimized WASM kernel, install Rust and run `rust-iso-engine/build_wasm.sh` from the project root (or execute the script from its own directory). The script creates `assets/wasm/iso_engine.wasm` and embeds the fresh binary into `index.html`. Until that build step is run, the game uses its JavaScript terrain-sampling fallback; the previous 70×70 WASM binary is intentionally not loaded because its memory layout is incompatible with the upgraded grid.
 
 ## GitHub Pages deployment (Rust/WASM)
 

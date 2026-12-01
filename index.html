@@ -2985,6 +2985,11 @@
                 attackActive: localRunner.attackTimer > 0,
                 attackMove: localRunner.attackMove,
                 attackTimer: Number(localRunner.attackTimer.toFixed(3)),
+                isoRpgWeapon: arenaMap === 'isometric' ? isoRpg.weapon : '',
+                isoRpgLayer: arenaMap === 'isometric' ? isoRpg.layer : 0,
+                isoRpgAttackSeq: arenaMap === 'isometric' ? (localRunner.isoRpgAttackSeq || 0) : 0,
+                isoRpgCharacter: arenaMap === 'isometric' ? isoRpg.character : 'vanguard',
+                isoRpgMight: arenaMap === 'isometric' ? isoRpg.unlocked.might.length : 0,
                 walkCycle: Number((localRunner.walkCycle % (Math.PI * 2)).toFixed(3)),
                 scaleX: Number(localRunner.scaleX.toFixed(3)),
                 scaleY: Number(localRunner.scaleY.toFixed(3)),
@@ -3040,6 +3045,11 @@
             rp.isHost = !!data.isHost;
             rp.matchMode = data.matchMode || rp.matchMode;
             rp.arenaMap = data.arenaMap || rp.arenaMap;
+            rp.isoRpgWeapon = data.isoRpgWeapon || 'ironblade';
+            rp.isoRpgLayer = Number.isFinite(data.isoRpgLayer) ? data.isoRpgLayer : 0;
+            rp.isoRpgAttackSeq = Number.isFinite(data.isoRpgAttackSeq) ? data.isoRpgAttackSeq : 0;
+            rp.isoRpgCharacter = data.isoRpgCharacter || 'vanguard';
+            rp.isoRpgMight = Number.isFinite(data.isoRpgMight) ? data.isoRpgMight : 0;
             rp.fighterClass = data.fighterClass || rp.fighterClass;
             rp.targetX = screenPos.px;
             rp.targetY = screenPos.py;
@@ -4253,9 +4263,9 @@
         // =========================================================================
         // 2.5D ISOMETRIC OPEN WORLD ENGINE (Rust/WASM Kernel + Pre-Baked Geometry Sectors)
         // =========================================================================
-        const ISO_WORLD_WIDTH = 7200;
-        const ISO_WORLD_HEIGHT = 7200;
-        const ISO_GRID_STEP = 60;
+        const ISO_WORLD_WIDTH = 72000;
+        const ISO_WORLD_HEIGHT = 72000;
+        const ISO_GRID_STEP = 600;
         const ISO_GRID_COLS = 120;
         const ISO_GRID_ROWS = 120;
         const ISO_VERT_COLS = 121;
@@ -4263,7 +4273,7 @@
         const ISO_TILE_W = 68;
         const ISO_TILE_H = 34;
         const ISO_ELEV_SCALE = 64;
-        const ISO_CHUNK_SIZE = 300;
+        const ISO_CHUNK_SIZE = 3000;
         const ISO_CHUNK_COLS = 24;
         const ISO_CHUNK_ROWS = 24;
         const ISO_SECTOR_TILES = 10; // 10x10 tiles per pre-baked terrain geometry sector (12x12 sectors)
@@ -4384,17 +4394,17 @@
             const ny = (wy - ISO_WORLD_HEIGHT * 0.5) / (ISO_WORLD_HEIGHT * 0.5);
             const distFromCenter = Math.hypot(nx, ny);
 
-            const n1 = isoFbm(wx * 0.0012, wy * 0.0012);
-            const n2 = isoFbm(wx * 0.0035 + 11.4, wy * 0.0035 - 7.2);
+            const n1 = isoFbm(wx * 0.00012, wy * 0.00012);
+            const n2 = isoFbm(wx * 0.00035 + 11.4, wy * 0.00035 - 7.2);
             let elevation = n1 * 0.75 + n2 * 0.25 - Math.pow(distFromCenter, 2.3) * 0.65 + 0.18;
 
-            const riverCurve = Math.sin(wy * 0.0018) * 520 + Math.cos(wx * 0.0015) * 280;
+            const riverCurve = Math.sin(wy * 0.00018) * 5200 + Math.cos(wx * 0.00015) * 2800;
             const distToRiver = Math.abs((wx - ISO_WORLD_WIDTH * 0.48) - riverCurve * 0.65);
-            if (distToRiver < 110 && elevation > 0.22 && elevation < 0.72) {
-                elevation -= (1 - distToRiver / 110) * 0.35;
+            if (distToRiver < 1100 && elevation > 0.22 && elevation < 0.72) {
+                elevation -= (1 - distToRiver / 1100) * 0.35;
             }
 
-            const moisture = isoFbm(wx * 0.0015 + 42.1, wy * 0.0015 + 19.8) + ny * 0.18;
+            const moisture = isoFbm(wx * 0.00015 + 42.1, wy * 0.00015 + 19.8) + ny * 0.18;
             return { elevation, moisture };
         }
 
@@ -4698,9 +4708,9 @@
             // 3. Build spatial chunk grid for props
             isoPropChunks = Array.from({ length: ISO_CHUNK_COLS * ISO_CHUNK_ROWS }, () => []);
 
-            const step = 110;
-            for (let y = 180; y < ISO_WORLD_HEIGHT - 180; y += step) {
-                for (let x = 180; x < ISO_WORLD_WIDTH - 180; x += step) {
+            const step = 1100;
+            for (let y = 1800; y < ISO_WORLD_HEIGHT - 1800; y += step) {
+                for (let x = 1800; x < ISO_WORLD_WIDTH - 1800; x += step) {
                     const jx = x + (isoHash2D(x, y) - 0.5) * 80;
                     const jy = y + (isoHash2D(y, x) - 0.5) * 80;
                     const { elevation, moisture } = getIsoTerrainData(jx, jy);
@@ -4711,13 +4721,13 @@
                     let prop = null;
                     const isoPt = worldToIso(jx, jy, elevation, { x: 0, y: 0 });
                     if (biome.id === ISO_BIOMES.CANOPY.id && r < 0.55) {
-                        prop = { type: 'pine', spriteKey: 'pine', x: jx, y: jy, isoX: isoPt.x, isoY: isoPt.y, depth: jx + jy, radius: 18, scale: 0.85 + r * 0.5 };
+                        prop = { type: 'pine', spriteKey: 'pine', x: jx, y: jy, isoX: isoPt.x, isoY: isoPt.y, depth: jx + jy, radius: 180, scale: 0.85 + r * 0.5 };
                     } else if (biome.id === ISO_BIOMES.MEADOW.id && r < 0.24) {
-                        prop = { type: 'oak', spriteKey: 'oak', x: jx, y: jy, isoX: isoPt.x, isoY: isoPt.y, depth: jx + jy, radius: 16, scale: 0.9 + r * 0.4 };
+                        prop = { type: 'oak', spriteKey: 'oak', x: jx, y: jy, isoX: isoPt.x, isoY: isoPt.y, depth: jx + jy, radius: 160, scale: 0.9 + r * 0.4 };
                     } else if (biome.id === ISO_BIOMES.DUNES.id && r < 0.16) {
-                        prop = { type: 'cactus', spriteKey: 'cactus', x: jx, y: jy, isoX: isoPt.x, isoY: isoPt.y, depth: jx + jy, radius: 10, scale: 0.8 + r * 0.5 };
+                        prop = { type: 'cactus', spriteKey: 'cactus', x: jx, y: jy, isoX: isoPt.x, isoY: isoPt.y, depth: jx + jy, radius: 100, scale: 0.8 + r * 0.5 };
                     } else if (biome.id === ISO_BIOMES.CRAGS.id && r < 0.35) {
-                        prop = { type: 'boulder', spriteKey: 'boulder', x: jx, y: jy, isoX: isoPt.x, isoY: isoPt.y, depth: jx + jy, radius: 20, scale: 0.8 + r * 0.6 };
+                        prop = { type: 'boulder', spriteKey: 'boulder', x: jx, y: jy, isoX: isoPt.x, isoY: isoPt.y, depth: jx + jy, radius: 200, scale: 0.8 + r * 0.6 };
                     } else if (r > 0.82 && biome.id === ISO_BIOMES.MEADOW.id) {
                         prop = { type: 'flowers', spriteKey: r > 0.91 ? 'flowers_pink' : 'flowers_yellow', x: jx, y: jy, isoX: isoPt.x, isoY: isoPt.y, depth: jx + jy, radius: 0, scale: 1 };
                     }
@@ -4733,18 +4743,18 @@
 
             // 4. Place 5 Shrines
             const shrineTargets = [
-                { x: 1629, y: 1629 },
-                { x: 5571, y: 1800 },
-                { x: 1800, y: 5486 },
-                { x: 5486, y: 5400 },
-                { x: 3600, y: 2057 }
+                { x: 16290, y: 16290 },
+                { x: 55710, y: 18000 },
+                { x: 18000, y: 54860 },
+                { x: 54860, y: 54000 },
+                { x: 36000, y: 20570 }
             ];
 
             shrineTargets.forEach((target, idx) => {
                 let sx = target.x;
                 let sy = target.y;
                 let selev = 0.42;
-                for (let r = 0; r < 600; r += 30) {
+                for (let r = 0; r < 6000; r += 300) {
                     let found = false;
                     for (let a = 0; a < Math.PI * 2; a += 0.5) {
                         const tx = target.x + Math.cos(a) * r;
@@ -4783,10 +4793,10 @@
 
         function findWalkableIsoSpawn(baseX, baseY) {
             initializeIsometricWorld();
-            for (let r = 0; r < 800; r += 25) {
+            for (let r = 0; r < 8000; r += 250) {
                 for (let a = 0; a < Math.PI * 2; a += 0.4) {
-                    const tx = Math.max(240, Math.min(ISO_WORLD_WIDTH - 240, baseX + Math.cos(a) * r));
-                    const ty = Math.max(240, Math.min(ISO_WORLD_HEIGHT - 240, baseY + Math.sin(a) * r));
+                    const tx = Math.max(2400, Math.min(ISO_WORLD_WIDTH - 2400, baseX + Math.cos(a) * r));
+                    const ty = Math.max(2400, Math.min(ISO_WORLD_HEIGHT - 2400, baseY + Math.sin(a) * r));
                     const { elevation, moisture } = getIsoTerrainData(tx, ty);
                     const b = getIsoBiome(elevation, moisture);
                     if (b.walkable && elevation >= 0.31) {
@@ -4794,7 +4804,7 @@
                     }
                 }
             }
-            return { x: ISO_WORLD_WIDTH * 0.5, y: ISO_WORLD_HEIGHT * 0.5 + 250 };
+            return { x: ISO_WORLD_WIDTH * 0.5, y: ISO_WORLD_HEIGHT * 0.5 + 2500 };
         }
 
         function stepIsometricRunner(r, dt, isBot = false) {
@@ -4818,11 +4828,11 @@
                 const dxToPlayer = localRunner.x - r.x;
                 const dyToPlayer = localRunner.y - r.y;
                 const distSq = dxToPlayer * dxToPlayer + dyToPlayer * dyToPlayer;
-                if (distSq > 6084) {
-                    if (dxToPlayer < -18) moveLeft = true;
-                    if (dxToPlayer > 18) moveRight = true;
-                    if (dyToPlayer < -18) moveUp = true;
-                    if (dyToPlayer > 18) moveDown = true;
+                if (distSq > 608400) {
+                    if (dxToPlayer < -180) moveLeft = true;
+                    if (dxToPlayer > 180) moveRight = true;
+                    if (dyToPlayer < -180) moveUp = true;
+                    if (dyToPlayer > 180) moveDown = true;
                 }
             }
 
@@ -4866,7 +4876,7 @@
 
             const terrain = getIsoTerrainData(r.x, r.y);
             const biome = getIsoBiome(terrain.elevation, terrain.moisture);
-            const baseSpeed = 305 * speedMult * (biome.slow || 1.0) * (r.dashTimer > 0 ? 1.85 : 1.0);
+            const baseSpeed = 3050 * speedMult * (biome.slow || 1.0) * (r.dashTimer > 0 ? 1.85 : 1.0);
 
             if (r.hitstunTimer <= 0) {
                 const targetVx = ix * baseSpeed;
@@ -4884,21 +4894,21 @@
             const nextY = Math.max(120, Math.min(ISO_WORLD_HEIGHT - 120, r.y + r.vy * dt));
 
             const testX = getIsoTerrainData(nextX, r.y);
-            if (getIsoBiome(testX.elevation, testX.moisture).walkable || r.isoZ > 18) {
+            if (getIsoBiome(testX.elevation, testX.moisture).walkable || r.isoZ > 180) {
                 r.x = nextX;
             } else {
                 r.vx = 0;
             }
 
             const testY = getIsoTerrainData(r.x, nextY);
-            if (getIsoBiome(testY.elevation, testY.moisture).walkable || r.isoZ > 18) {
+            if (getIsoBiome(testY.elevation, testY.moisture).walkable || r.isoZ > 180) {
                 r.y = nextY;
             } else {
                 r.vy = 0;
             }
 
             // Spatial-hash local prop collision
-            if (r.isoZ < 24 && isoPropChunks) {
+            if (r.isoZ < 240 && isoPropChunks) {
                 const cc = Math.max(0, Math.min(ISO_CHUNK_COLS - 1, Math.floor(r.x / ISO_CHUNK_SIZE)));
                 const cr = Math.max(0, Math.min(ISO_CHUNK_ROWS - 1, Math.floor(r.y / ISO_CHUNK_SIZE)));
                 const minC = Math.max(0, cc - 1);
@@ -4914,7 +4924,7 @@
                             if (p.radius <= 0) continue;
                             const dx = r.x - p.x;
                             const dy = r.y - p.y;
-                            const minDist = 14 + p.radius * 0.65;
+                            const minDist = 140 + p.radius * 0.65;
                             const distSq = dx * dx + dy * dy;
                             if (distSq < minDist * minDist && distSq > 0.0001) {
                                 const dist = Math.sqrt(distSq);
@@ -4944,7 +4954,7 @@
                     if (!s.activated) {
                         const sdx = r.x - s.x;
                         const sdy = r.y - s.y;
-                        if (sdx * sdx + sdy * sdy < 3364) {
+                        if (sdx * sdx + sdy * sdy < 336400) {
                             s.activated = true;
                             screenShakeTimer = 0.16;
                             screenShakeIntensity = 5;
@@ -4998,8 +5008,222 @@
             isoRenderQueueLen++;
         }
 
+        // =========================================================================
+        // ISOMETRIC RPG EXPANSION: modes, classes, weapons, loot, quests, layers, bosses
+        // =========================================================================
+        const ISO_RPG_VERSION = 1;
+        const ISO_WEAPONS = {
+            ironblade: { name: 'Ironblade', kind: 'Sword', damage: 34, range: 520, cooldown: 0.42, color: '#dbeafe', desc: 'Balanced close-range cuts.' },
+            greatsword: { name: 'Greatsword', kind: 'Greatsword', damage: 68, range: 650, cooldown: 0.88, color: '#fbbf24', desc: 'Slow, sweeping heavy strikes.' },
+            twinfangs: { name: 'Twinfangs', kind: 'Daggers', damage: 22, range: 400, cooldown: 0.2, color: '#a7f3d0', desc: 'Rapid combo attacks.' },
+            longbow: { name: 'Longbow', kind: 'Bow', damage: 42, range: 1700, cooldown: 0.72, color: '#86efac', desc: 'Precise long-range shots.' },
+            stormstaff: { name: 'Stormstaff', kind: 'Staff', damage: 48, range: 1250, cooldown: 0.65, color: '#c4b5fd', desc: 'Arcane bolts and area magic.' },
+            sunlance: { name: 'Sunlance', kind: 'Spear', damage: 39, range: 850, cooldown: 0.48, color: '#fdba74', desc: 'Long thrusts with reach.' }
+        };
+        const ISO_CLASSES = {
+            vanguard: { name: 'Vanguard', technique: 'Aegis Break', desc: 'A forward shockwave that staggers foes.', mult: 1.15, color: '#60a5fa' },
+            ranger: { name: 'Ranger', technique: 'Volley', desc: 'Three quick arrows strike the nearest target.', mult: 1.05, color: '#4ade80' },
+            arcanist: { name: 'Arcanist', technique: 'Astral Nova', desc: 'A burst of magic damages nearby enemies.', mult: 1.0, color: '#c084fc' },
+            warden: { name: 'Warden', technique: 'Verdant Ward', desc: 'Restore health and gain a brief defense.', mult: 1.2, color: '#34d399' },
+            duelist: { name: 'Duelist', technique: 'Phantom Step', desc: 'Blink forward and empower the next strike.', mult: 1.25, color: '#fb7185' }
+        };
+        const ISO_SKILL_BRANCHES = {
+            might: [{ id:'m1',name:'Keen Edge',cost:1,desc:'+12% weapon damage'},{id:'m2',name:'Executioner',cost:1,desc:'+20% damage to bosses'},{id:'m3',name:'Relentless',cost:2,desc:'Faster weapon recovery'}],
+            vitality: [{ id:'v1',name:'Stalwart',cost:1,desc:'+30 maximum health'},{id:'v2',name:'Second Wind',cost:1,desc:'Recover health after a victory'},{id:'v3',name:'Bulwark',cost:2,desc:'Take 15% less damage'}],
+            mastery: [{ id:'a1',name:'Technique Adept',cost:1,desc:'Techniques recharge faster'},{id:'a2',name:'Resonance',cost:1,desc:'Techniques deal +25% damage'},{id:'a3',name:'Overdrive',cost:2,desc:'Techniques can critically strike'}],
+            fortune: [{ id:'f1',name:'Scavenger',cost:1,desc:'More monster materials'},{id:'f2',name:'Treasure Sense',cost:1,desc:'Better rare drop chance'},{id:'f3',name:'Prospector',cost:2,desc:'Extra experience from elites'}]
+        };
+        const isoRpg = {
+            mode: 'campaign', layer: 0, character: 'vanguard', weapon: 'ironblade', level: 1, xp: 0, orbs: 0,
+            hp: 100, maxHp: 100, techniqueCd: 0, attackCd: 0, attackSeq: 0, lastRemoteAttack: new Map(),
+            enemies: [], drops: [], inventory: { 'Potion': 2, 'Monster Hide': 0, 'Fang': 0, 'Crystal Shard': 0, 'Boss Core': 0 },
+            ownedWeapons: ['ironblade'], unlocked: { might: [], vitality: [], mastery: [], fortune: [] },
+            quest: { id:'first_hunt', kills:0, boss:false, claimed:false }, bossDefeated:false, panel:'', lastSave:0, toastTimer:0, invuln:0,
+            gate: { x: 37000, y: 36500 }, skyGate: { x: 55500, y: 18000 }, attackFx: [],
+            lastSyncAttackSeq: 0, tutorialStep: 0, survivalWave: 1, survivalTimer: 0
+        };
+        try {
+            const saved = JSON.parse(localStorage.getItem('classbros_iso_rpg_v1') || 'null');
+            if (saved && saved.version === ISO_RPG_VERSION) {
+                for (const k of ['mode','character','weapon','level','xp','orbs','hp','maxHp','inventory','ownedWeapons','unlocked','quest','bossDefeated','layer']) if (saved[k] !== undefined) isoRpg[k] = saved[k];
+            }
+        } catch (_) {}
+        let isoRpgUi = null;
+        let isoRpgNotice = '';
+        let isoRpgNoticeUntil = 0;
+        function saveIsoRpg(force = false) {
+            const now = Date.now(); if (!force && now - isoRpg.lastSave < 4000) return;
+            isoRpg.lastSave = now;
+            try { localStorage.setItem('classbros_iso_rpg_v1', JSON.stringify({ version: ISO_RPG_VERSION, mode:isoRpg.mode, character:isoRpg.character, weapon:isoRpg.weapon, level:isoRpg.level, xp:isoRpg.xp, orbs:isoRpg.orbs, hp:isoRpg.hp, maxHp:isoRpg.maxHp, inventory:isoRpg.inventory, ownedWeapons:isoRpg.ownedWeapons, unlocked:isoRpg.unlocked, quest:isoRpg.quest, bossDefeated:isoRpg.bossDefeated, layer:isoRpg.layer })); } catch (_) {}
+        }
+        function isoRpgSay(msg) { isoRpgNotice = msg; isoRpgNoticeUntil = Date.now() + 2600; if (typeof showCanvasToast === 'function') showCanvasToast(msg); }
+        function isoRpgLevelXp() { return 100 + (isoRpg.level - 1) * 35; }
+        function isoRpgGainXp(amount) {
+            isoRpg.xp += amount;
+            while (isoRpg.xp >= isoRpgLevelXp()) { isoRpg.xp -= isoRpgLevelXp(); isoRpg.level++; isoRpg.orbs++; isoRpg.maxHp += 8; isoRpg.hp = Math.min(isoRpg.maxHp, isoRpg.hp + 18); isoRpgSay(`Level ${isoRpg.level}! You earned a Level Orb.`); }
+            saveIsoRpg(); refreshIsoRpgUi();
+        }
+        function isoRpgEnemySpawn(x,y,type='stalker',layer=0,index=0) {
+            const boss = type === 'warden';
+            const elite = type === 'brute';
+            const hp = boss ? 2200 : elite ? 520 : type === 'wisp' ? 150 : 240;
+            const t = getIsoTerrainData(x,y); const pt = worldToIso(x,y,t.elevation,{x:0,y:0});
+            return { id:`${layer}-${type}-${index}-${Math.round(x)}-${Math.round(y)}`, x,y,isoX:pt.x,isoY:pt.y,layer,type,hp,maxHp:hp,damage:boss?24:elite?13:8,speed:boss?720:elite?520:620,attackCd:1+isoHash2D(index+7,layer+3)*2,hit:0,dead:false,roam:isoHash2D(index+13,layer+11)*Math.PI*2, xp:boss?900:elite?130:55, drops:boss?['Boss Core','Crystal Shard']:elite?['Monster Hide','Fang','Crystal Shard']:['Fang','Monster Hide'], size:boss?58:elite?32:22, color:boss?'#a855f7':elite?'#ef4444':type==='wisp'?'#67e8f9':'#f97316' };
+        }
+        function initializeIsoRpg() {
+            if (isoRpg.enemies.length) return;
+            const cx=ISO_WORLD_WIDTH*0.5, cy=ISO_WORLD_HEIGHT*0.5;
+            let n=0;
+            for (const layer of [0,-1,1]) {
+                for (let i=0;i<13;i++) {
+                    const a=i*2.399+layer*0.7, r=5200+(i%4)*1500;
+                    const x=Math.max(2400,Math.min(ISO_WORLD_WIDTH-2400,cx+Math.cos(a)*r));
+                    const y=Math.max(2400,Math.min(ISO_WORLD_HEIGHT-2400,cy+Math.sin(a)*r));
+                    const type=i%7===0?'brute':layer===-1&&i%3===0?'wisp':'stalker';
+                    isoRpg.enemies.push(isoRpgEnemySpawn(x,y,type,layer,n++));
+                }
+            }
+            isoRpg.enemies.push(isoRpgEnemySpawn(cx+11500,cy-9000,'warden',0,900));
+            isoRpg.enemies.push(isoRpgEnemySpawn(cx-13500,cy+12000,'warden',-1,901));
+            isoRpg.enemies.push(isoRpgEnemySpawn(cx+12000,cy+14000,'warden',1,902));
+        }
+        function isoRpgDrop(enemy, ownerId=localPlayerId) {
+            // Deterministic drops keep co-op clients' local simulations in agreement.
+            const seed=isoHash2D(enemy.x+enemy.y,enemy.x-enemy.y);
+            const item=enemy.drops[Math.floor(seed*enemy.drops.length)];
+            const count=item==='Boss Core'?1:(seed>0.65?2:1);
+            isoRpg.drops.push({x:enemy.x,y:enemy.y,item,count,ownerId,layer:enemy.layer,life:75,pulse:0});
+            if (enemy.type==='warden' || (enemy.type==='brute' && seed>0.76)) {
+                const all=Object.keys(ISO_WEAPONS);
+                const weaponKey=all[Math.floor(isoHash2D(enemy.x*0.7,enemy.y*0.7)*all.length)];
+                isoRpg.drops.push({x:enemy.x+360,y:enemy.y+240,item:'Weapon Cache',weaponKey,count:1,ownerId,layer:enemy.layer,life:100,pulse:0});
+            }
+        }
+        function isoRpgDamageEnemy(enemy, amount, sourceId=localPlayerId) {
+            if (!enemy || enemy.dead || enemy.layer !== isoRpg.layer) return;
+            enemy.hp=Math.max(0,enemy.hp-amount); enemy.hit=0.18; enemy.lastHitBy=sourceId;
+            if (enemy.hp<=0) {
+                enemy.dead=true; isoRpgDrop(enemy, sourceId);
+                if (sourceId===localPlayerId) {
+                    isoRpgGainXp(enemy.xp);
+                    if (enemy.type==='warden') { isoRpg.bossDefeated=true; isoRpg.quest.boss=true; isoRpgSay('Boss defeated! A Boss Core has fallen.'); }
+                    else { isoRpg.quest.kills++; isoRpgSay(`${enemy.type==='brute'?'Elite':'Monster'} defeated · +${enemy.xp} XP`); }
+                    if (isoRpg.character==='warden') isoRpg.hp=Math.min(isoRpg.maxHp,isoRpg.hp+8);
+                    if (isoRpg.quest.kills>=5 && !isoRpg.quest.claimed) isoRpgSay('Quest complete! Open Quests to claim your reward.');
+                }
+            }
+        }
+        function isoRpgNearestEnemy(range) {
+            let best=null, bestD=range*range;
+            for (const e of isoRpg.enemies) { if (e.dead||e.layer!==isoRpg.layer) continue; const dx=e.x-localRunner.x,dy=e.y-localRunner.y,d=dx*dx+dy*dy; if(d<bestD){best=e;bestD=d;} }
+            return best;
+        }
+        function isoRpgAttack(kind='light', source=localRunner, sourceId=localPlayerId) {
+            const weapon=ISO_WEAPONS[isoRpg.weapon]||ISO_WEAPONS.ironblade;
+            const skillCount=source===localRunner?isoRpg.unlocked.might.length:(source.isoRpgMight||0);
+            const sourceClass=source===localRunner?isoRpg.character:(source.isoRpgCharacter||'vanguard');
+            const skillBonus=skillCount*0.12;
+            const damage=weapon.damage*(kind==='heavy'?1.85:1)*(1+skillBonus)*(ISO_CLASSES[sourceClass]?.mult||1);
+            const range=weapon.range*(kind==='heavy'?1.12:1);
+            let hitAny=false;
+            const targets=isoRpg.enemies.filter(e=>!e.dead&&e.layer===isoRpg.layer&&Math.hypot(e.x-source.x,e.y-source.y)<range);
+            targets.sort((a,b)=>Math.hypot(a.x-source.x,a.y-source.y)-Math.hypot(b.x-source.x,b.y-source.y));
+            const maxHits=weapon.kind==='Staff'?4:kind==='heavy'?3:weapon.kind==='Greatsword'?2:1;
+            for(let i=0;i<Math.min(maxHits,targets.length);i++){isoRpgDamageEnemy(targets[i],damage*(i===0?1:0.62),sourceId);hitAny=true;}
+            const t=getIsoTerrainData(source.x,source.y),p=worldToIso(source.x,source.y,t.elevation,{x:0,y:0});
+            isoRpg.attackFx.push({x:p.x,y:p.y,life:0.28,max:0.28,color:weapon.color,range:Math.min(65,range/18),heavy:kind==='heavy'});
+            return hitAny;
+        }
+        function isoRpgTechnique() {
+            if(isoRpg.techniqueCd>0) return;
+            const c=isoRpg.character, tech=ISO_CLASSES[c];
+            isoRpg.techniqueCd=Math.max(5,11-isoRpg.unlocked.mastery.length*1.2);
+            if(c==='warden'){isoRpg.hp=Math.min(isoRpg.maxHp,isoRpg.hp+Math.round(isoRpg.maxHp*0.35));isoRpg.invuln=1.4;isoRpgSay('Verdant Ward · health restored');}
+            else if(c==='duelist'){const d=localRunner.facing||1;localRunner.x=Math.max(120,Math.min(ISO_WORLD_WIDTH-120,localRunner.x+d*2200));isoRpg.invuln=0.55;isoRpg.attackCd=0;isoRpgSay('Phantom Step!');}
+            else {
+                const r=c==='arcanist'?2600:c==='ranger'?1900:1450;
+                const targets=isoRpg.enemies.filter(e=>!e.dead&&e.layer===isoRpg.layer&&Math.hypot(e.x-localRunner.x,e.y-localRunner.y)<r).sort((a,b)=>Math.hypot(a.x-localRunner.x,a.y-localRunner.y)-Math.hypot(b.x-localRunner.x,b.y-localRunner.y));
+                const limit=c==='ranger'?3:targets.length;
+                for(let i=0;i<Math.min(limit,targets.length);i++) isoRpgDamageEnemy(targets[i],(c==='arcanist'?180: c==='ranger'?135:220)*(1+isoRpg.unlocked.mastery.length*0.25));
+                isoRpgSay(`${tech.technique}!`);
+            }
+            isoRpg.attackSeq++; localRunner.isoRpgAttackSeq=isoRpg.attackSeq; localRunner.isoRpgAttackAt=Date.now();
+            saveIsoRpg(); refreshIsoRpgUi();
+        }
+        function isoRpgPickup() {
+            for(let i=isoRpg.drops.length-1;i>=0;i--){const d=isoRpg.drops[i];if(d.layer!==isoRpg.layer||(d.ownerId&&d.ownerId!==localPlayerId)||Math.hypot(d.x-localRunner.x,d.y-localRunner.y)>750)continue;if(d.weaponKey){if(!isoRpg.ownedWeapons.includes(d.weaponKey))isoRpg.ownedWeapons.push(d.weaponKey);isoRpgSay(`New weapon acquired: ${ISO_WEAPONS[d.weaponKey].name}`);}else{isoRpg.inventory[d.item]=(isoRpg.inventory[d.item]||0)+d.count;isoRpgSay(`Picked up ${d.count} ${d.item}`);}isoRpg.drops.splice(i,1);saveIsoRpg(true);refreshIsoRpgUi();}
+        }
+        function isoRpgInteract() {
+            if(Math.hypot(localRunner.x-isoRpg.gate.x,localRunner.y-isoRpg.gate.y)<2200){isoRpg.layer=isoRpg.layer===-1?0:-1;localRunner.isoZ=0;isoRpgSay(isoRpg.layer===-1?'Entered the Hollow Below':'Returned to the overworld');saveIsoRpg();return;}
+            if(Math.hypot(localRunner.x-isoRpg.skyGate.x,localRunner.y-isoRpg.skyGate.y)<2200){isoRpg.layer=isoRpg.layer===1?0:1;isoRpgSay(isoRpg.layer===1?'Ascended to the Aether Reach':'Returned to the overworld');saveIsoRpg();return;}
+            isoRpgPickup();
+        }
+        function updateIsoRpg(dt) {
+            if(!isoInitialized)return;
+            initializeIsoRpg();
+            if(isoRpg.techniqueCd>0)isoRpg.techniqueCd=Math.max(0,isoRpg.techniqueCd-dt);
+            if(isoRpg.attackCd>0)isoRpg.attackCd=Math.max(0,isoRpg.attackCd-dt);
+            if(isoRpg.invuln>0)isoRpg.invuln=Math.max(0,isoRpg.invuln-dt);
+            if(isoRpg.mode==='survival'){isoRpg.survivalTimer+=dt;if(isoRpg.survivalTimer>100){isoRpg.survivalTimer=0;isoRpg.survivalWave++;for(let i=0;i<3+isoRpg.survivalWave;i++)isoRpg.enemies.push(isoRpgEnemySpawn(localRunner.x+(Math.random()-.5)*9000,localRunner.y+(Math.random()-.5)*9000,isoRpg.survivalWave%3===0?'brute':'stalker',isoRpg.layer,Math.random()*1e8|0));isoRpgSay(`Survival wave ${isoRpg.survivalWave}!`);}}
+            for(const e of isoRpg.enemies){if(e.dead||e.layer!==isoRpg.layer)continue;if(e.hit>0)e.hit-=dt;e.attackCd-=dt;const dx=localRunner.x-e.x,dy=localRunner.y-e.y,d=Math.hypot(dx,dy)||1;if(d<10000){const speed=e.speed*(d<1800?0.18:1);e.x+=dx/d*speed*dt;e.y+=dy/d*speed*dt;}else{e.roam+=dt*0.25;e.x+=Math.cos(e.roam)*e.speed*0.12*dt;e.y+=Math.sin(e.roam)*e.speed*0.12*dt;}if(d<1100&&e.attackCd<=0){e.attackCd=e.type==='warden'?1.25:1.7;if(isoRpg.invuln<=0){const armor=isoRpg.unlocked.vitality.length>=3?0.85:1;isoRpg.hp-=e.damage*armor;if(isoRpg.hp<=0){isoRpg.hp=isoRpg.maxHp;localRunner.x=ISO_WORLD_WIDTH/2;localRunner.y=ISO_WORLD_HEIGHT/2+2500;isoRpgSay('You were rescued at camp. Some time was lost.');}}}}
+            for(const d of isoRpg.drops){d.life-=dt;d.pulse+=dt*4;}isoRpg.drops=isoRpg.drops.filter(d=>d.life>0);
+            for(const fx of isoRpg.attackFx)fx.life-=dt;isoRpg.attackFx=isoRpg.attackFx.filter(f=>f.life>0);
+            // Remote co-op weapon actions are relayed through the existing room player state.
+            for(const rp of remotePlayers.values()){if(!rp||rp.arenaMap!=='isometric'||(rp.isoRpgLayer??0)!==isoRpg.layer)continue;const seq=rp.isoRpgAttackSeq||0;const prev=isoRpg.lastRemoteAttack.get(rp.id)||0;if(seq>prev){isoRpg.lastRemoteAttack.set(rp.id,seq);const old=isoRpg.weapon;isoRpg.weapon=rp.isoRpgWeapon||old;isoRpgAttack('light',rp,rp.id);isoRpg.weapon=old;}}
+            if(Date.now()%3000<30)isoRpgPickup();
+            if(isoRpgUi&&Date.now()%500<35)refreshIsoRpgUi();
+            saveIsoRpg();
+        }
+        function isoRpgUnlock(branch,index) {
+            const nodes=ISO_SKILL_BRANCHES[branch], owned=isoRpg.unlocked[branch]||[];
+            if(index<owned.length){let refund=0;for(let i=index;i<owned.length;i++)refund+=nodes[i].cost;isoRpg.orbs+=refund;isoRpg.unlocked[branch]=owned.slice(0,index);if(branch==='vitality'){isoRpg.maxHp=100+isoRpg.level*8+isoRpg.unlocked.vitality.length*30;isoRpg.hp=Math.min(isoRpg.hp,isoRpg.maxHp);}isoRpgSay(`Refunded ${refund} Level Orb(s) from ${branch}. Downstream nodes were also returned.`);}
+            else if(index===owned.length&&index<nodes.length&&isoRpg.orbs>=nodes[index].cost){isoRpg.orbs-=nodes[index].cost;owned.push(nodes[index].id);isoRpg.unlocked[branch]=owned;isoRpgSay(`${nodes[index].name} unlocked!`);}
+            else isoRpgSay('Unlock the previous node first, and make sure you have enough Level Orbs.');
+            saveIsoRpg(true);refreshIsoRpgUi();
+        }
+        function isoRpgPanelHtml() {
+            const panel=isoRpg.panel;
+            if(panel==='inventory')return `<h3>🎒 Inventory & Armory</h3><p class="iso-muted">Materials, monster drops, and collected weapons.</p><div class="iso-list">${Object.entries(isoRpg.inventory).map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div><h4>Weapons</h4><div class="iso-list">${Object.entries(ISO_WEAPONS).map(([k,w])=>`<button data-weapon="${k}" class="iso-choice ${isoRpg.weapon===k?'active':''}"><b>${isoRpg.ownedWeapons.includes(k)?'':'🔒 '}${w.name}</b><small>${isoRpg.ownedWeapons.includes(k)?`${w.kind} · ${w.damage} dmg`:'Find this weapon in elite and boss caches'}</small></button>`).join('')}</div><button id="iso-use-potion" class="iso-action">Use Potion (${isoRpg.inventory.Potion||0})</button>`;
+            if(panel==='skills')return `<h3>✦ Skill Constellations</h3><p class="iso-muted">Level Orbs: <b>${isoRpg.orbs}</b>. Refund any node to return it and every node after it in that branch.</p>${Object.entries(ISO_SKILL_BRANCHES).map(([b,nodes])=>`<section class="iso-branch"><h4>${b.toUpperCase()}</h4>${nodes.map((n,i)=>`<button data-skill="${b}:${i}" class="iso-node ${i<(isoRpg.unlocked[b]||[]).length?'owned':''}" ${i>(isoRpg.unlocked[b]||[]).length?'disabled':''}><b>${i+1}. ${n.name} ${i<(isoRpg.unlocked[b]||[]).length?'✓':`· ${n.cost} orb`}</b><small>${n.desc}</small><em>${i<(isoRpg.unlocked[b]||[]).length?'Click to refund this node + downstream':'Click to unlock'}</em></button>`).join('')}</section>`).join('')}`;
+            if(panel==='quests')return `<h3>📜 Field Journal</h3><div class="iso-quest"><b>First Hunt</b><p>Defeat five monsters and bring back proof of your hunt.</p><p>Progress: ${Math.min(5,isoRpg.quest.kills)} / 5</p><button id="iso-claim-quest" class="iso-action" ${isoRpg.quest.kills<5||isoRpg.quest.claimed?'disabled':''}>${isoRpg.quest.claimed?'Reward claimed':'Claim 2 Level Orbs + 1 Potion'}</button></div><div class="iso-quest"><b>The Hollow Warden</b><p>Find and defeat the boss in the Hollow Below.</p><p>${isoRpg.quest.boss?'Complete':'Incomplete'}</p></div>`;
+            if(panel==='character')return `<h3>⚔ Choose your Path</h3><div class="iso-list">${Object.entries(ISO_CLASSES).map(([k,c])=>`<button data-class="${k}" class="iso-choice ${isoRpg.character===k?'active':''}"><b>${c.name}</b><small>${c.technique} · ${c.desc}</small></button>`).join('')}</div><p class="iso-muted">Technique: press <b>X</b>. Each path changes your technique and combat role.</p>`;
+            if(panel==='map')return `<h3>🧭 Expedition Modes</h3><div class="iso-list">${[['campaign','Story Expedition','Explore, hunt, complete quests and defeat bosses.'],['coop','Co-op Expedition','Explore with other players in your room.'],['survival','Rift Survival','Endless waves grow stronger over time.'],['tutorial','Wayfarer Training','Learn combat, layers, gear and skill branches.']].map(([k,n,d])=>`<button data-mode="${k}" class="iso-choice ${isoRpg.mode===k?'active':''}"><b>${n}</b><small>${d}</small></button>`).join('')}</div><p class="iso-muted">Current layer: ${isoRpg.layer===0?'Overworld':isoRpg.layer===-1?'Hollow Below':'Aether Reach'}. Use <b>F</b> near a gate to travel between layers.</p>`;
+            return '';
+        }
+        function refreshIsoRpgUi() {
+            if(!isoRpgUi)return;
+            const pct=Math.max(0,Math.min(100,isoRpg.hp/isoRpg.maxHp*100));
+            const xpPct=Math.max(0,Math.min(100,isoRpg.xp/isoRpgLevelXp()*100));
+            isoRpgUi.querySelector('#iso-rpg-status').innerHTML=`<div class="iso-topline"><b>Lv ${isoRpg.level} ${ISO_CLASSES[isoRpg.character].name}</b><span>✦ ${isoRpg.orbs} Orbs</span></div><div class="iso-bar"><i style="width:${pct}%"></i></div><small>HP ${Math.ceil(isoRpg.hp)} / ${isoRpg.maxHp}</small><div class="iso-bar xp"><i style="width:${xpPct}%"></i></div><small>XP ${Math.floor(isoRpg.xp)} / ${isoRpgLevelXp()}</small><div class="iso-topline"><span>${ISO_WEAPONS[isoRpg.weapon].name}</span><span>${isoRpg.techniqueCd>0?`Technique ${isoRpg.techniqueCd.toFixed(1)}s`:'Technique READY'}</span></div>`;
+            const body=isoRpgUi.querySelector('#iso-rpg-panel-body'); if(body&&isoRpg.panel)body.innerHTML=isoRpgPanelHtml();
+        }
+        function createIsoRpgUi() {
+            if(isoRpgUi)return;
+            const style=document.createElement('style');style.textContent=`#iso-rpg-ui{position:fixed;z-index:9997;top:62px;right:12px;width:min(310px,calc(100vw - 24px));font:12px system-ui;color:#f8fafc;pointer-events:none}#iso-rpg-ui button,#iso-rpg-ui select{pointer-events:auto}#iso-rpg-status,#iso-rpg-nav,#iso-rpg-panel{background:rgba(8,15,30,.88);border:1px solid rgba(148,163,184,.35);border-radius:13px;padding:10px;box-shadow:0 8px 28px #0005;backdrop-filter:blur(10px)}#iso-rpg-nav{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}#iso-rpg-nav button,.iso-action{border:1px solid #64748b;background:#1e293b;color:white;border-radius:8px;padding:6px 8px;font-weight:700}#iso-rpg-nav button:hover,.iso-action:hover{background:#334155}#iso-rpg-status{margin-top:6px}.iso-topline{display:flex;justify-content:space-between;gap:8px;font-size:11px}.iso-bar{height:7px;background:#334155;border-radius:9px;overflow:hidden;margin:5px 0 2px}.iso-bar i{display:block;height:100%;background:#ef4444}.iso-bar.xp i{background:#38bdf8}#iso-rpg-status small{font-size:10px;color:#cbd5e1}#iso-rpg-panel{display:none;max-height:min(58vh,540px);overflow:auto;margin-top:6px}#iso-rpg-panel.open{display:block}#iso-rpg-panel h3{font-size:15px;font-weight:900;margin:0 0 6px}#iso-rpg-panel h4{font-weight:900;color:#a5b4fc;margin:10px 0 4px}.iso-muted{color:#cbd5e1;font-size:10px;margin:4px 0 8px}.iso-list{display:grid;gap:5px}.iso-list>div{display:flex;justify-content:space-between;border-bottom:1px solid #334155;padding:4px}.iso-choice,.iso-node{width:100%;text-align:left;border:1px solid #475569;border-radius:8px;padding:7px;background:#172033;color:#f8fafc}.iso-choice small,.iso-node small,.iso-node em{display:block;color:#cbd5e1;font-size:10px;margin-top:2px;font-style:normal}.iso-choice.active,.iso-node.owned{border-color:#34d399;background:#123b36}.iso-node:disabled{opacity:.45}.iso-branch{margin:8px 0}.iso-quest{padding:8px;border:1px solid #475569;border-radius:9px;margin:7px 0}.iso-quest p{font-size:11px;color:#cbd5e1;margin:5px 0}#iso-rpg-close{float:right;background:transparent;border:0;color:#cbd5e1;font-size:18px}#iso-rpg-controls{position:fixed;z-index:9996;bottom:66px;left:12px;background:#07111dcc;color:#e2e8f0;padding:7px 10px;border:1px solid #64748b66;border-radius:10px;font:10px system-ui;pointer-events:none;max-width:min(360px,90vw)}@media(max-width:650px){#iso-rpg-ui{top:8px;right:8px;width:min(270px,calc(100vw - 16px))}#iso-rpg-controls{bottom:58px;font-size:9px;max-width:calc(100vw - 16px)}}`;
+            document.head.appendChild(style);
+            isoRpgUi=document.createElement('div');isoRpgUi.id='iso-rpg-ui';isoRpgUi.innerHTML=`<div id="iso-rpg-status"></div><div id="iso-rpg-nav"><button data-open="map">Mode</button><button data-open="character">Class</button><button data-open="inventory">Gear</button><button data-open="quests">Quests</button><button data-open="skills">Skills</button></div><div id="iso-rpg-panel"><button id="iso-rpg-close" aria-label="Close">×</button><div id="iso-rpg-panel-body"></div></div>`;
+            const controls=document.createElement('div');controls.id='iso-rpg-controls';controls.innerHTML='Move: WASD / arrows · Jump: Space · Attack: Z · Heavy: C · Technique: X · Interact / pickup: F · Gear: I · Quests: J · Skills: K';
+            document.body.append(isoRpgUi,controls);
+            isoRpgUi.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.open){isoRpg.panel=b.dataset.open;isoRpgUi.querySelector('#iso-rpg-panel').classList.add('open');refreshIsoRpgUi();}if(b.id==='iso-rpg-close'){isoRpg.panel='';isoRpgUi.querySelector('#iso-rpg-panel').classList.remove('open');}if(b.dataset.weapon){if(isoRpg.ownedWeapons.includes(b.dataset.weapon)||b.dataset.weapon==='ironblade'){isoRpg.weapon=b.dataset.weapon;saveIsoRpg(true);refreshIsoRpgUi();}}if(b.dataset.class){isoRpg.character=b.dataset.class;saveIsoRpg(true);refreshIsoRpgUi();isoRpgSay(`${ISO_CLASSES[isoRpg.character].name} selected.`);}if(b.dataset.mode){isoRpg.mode=b.dataset.mode;isoRpg.panel='';isoRpgUi.querySelector('#iso-rpg-panel').classList.remove('open');if(b.dataset.mode==='tutorial'){isoRpg.tutorialStep=0;isoRpgSay('Training: defeat nearby monsters, collect drops, unlock skills, and enter a lower layer at the violet gate.');}saveIsoRpg(true);refreshIsoRpgUi();}if(b.dataset.skill){const [br,ix]=b.dataset.skill.split(':');isoRpgUnlock(br,Number(ix));}if(b.id==='iso-use-potion'&&(isoRpg.inventory.Potion||0)>0&&isoRpg.hp<isoRpg.maxHp){isoRpg.inventory.Potion--;isoRpg.hp=Math.min(isoRpg.maxHp,isoRpg.hp+55);saveIsoRpg(true);refreshIsoRpgUi();}if(b.id==='iso-claim-quest'&&isoRpg.quest.kills>=5&&!isoRpg.quest.claimed){isoRpg.quest.claimed=true;isoRpg.orbs+=2;isoRpg.inventory.Potion=(isoRpg.inventory.Potion||0)+1;saveIsoRpg(true);refreshIsoRpgUi();isoRpgSay('Quest reward claimed! +2 Level Orbs and a Potion.');}});
+            refreshIsoRpgUi();
+        }
+        function handleIsoRpgKey(e) {
+            if(arenaMap!=='isometric'||!gameActive)return;
+            if(e.target && (e.target.matches('input,textarea,select,[contenteditable="true"]')))return;
+            const key=e.key.toLowerCase();
+            if(['z','x','c','f','i','j','k'].includes(key)){e.preventDefault();e.stopImmediatePropagation();}
+            if(key==='z'&&isoRpg.attackCd<=0){isoRpg.attackCd=ISO_WEAPONS[isoRpg.weapon].cooldown;isoRpgAttack('light');isoRpg.attackSeq++;localRunner.isoRpgAttackSeq=isoRpg.attackSeq;localRunner.isoRpgAttackAt=Date.now();localRunner.isoRpgWeapon=isoRpg.weapon;}
+            if(key==='c'&&isoRpg.attackCd<=0){isoRpg.attackCd=ISO_WEAPONS[isoRpg.weapon].cooldown*1.45;isoRpgAttack('heavy');isoRpg.attackSeq++;localRunner.isoRpgAttackSeq=isoRpg.attackSeq;localRunner.isoRpgAttackAt=Date.now();localRunner.isoRpgWeapon=isoRpg.weapon;}
+            if(key==='x')isoRpgTechnique();
+            if(key==='f')isoRpgInteract();
+            if(key==='i'||key==='j'||key==='k'){isoRpg.panel=key==='i'?'inventory':key==='j'?'quests':'skills';createIsoRpgUi();isoRpgUi.querySelector('#iso-rpg-panel').classList.add('open');refreshIsoRpgUi();}
+        }
+        window.addEventListener('keydown',handleIsoRpgKey,true);
+
         function drawIsometricWorldAndEntities(dt) {
             if (!isoInitialized) initializeIsometricWorld();
+            createIsoRpgUi();
+            if (!isoRpg.enemies.length) initializeIsoRpg();
 
             const playerTerrain = getIsoTerrainData(localRunner.x, localRunner.y);
             const playerBiome = getIsoBiome(playerTerrain.elevation, playerTerrain.moisture);
@@ -5046,6 +5270,23 @@
                     }
                     ctx.drawImage(sector.canvas, sector.x, sector.y);
                 }
+            }
+            // Separate playable geometry layers share the world projection. The tint and
+            // cave/aether landmarks deliberately preserve player visibility through occlusion.
+            if (isoRpg.layer === -1) {
+                ctx.fillStyle = 'rgba(12, 8, 35, 0.68)'; ctx.fillRect(camX, camY, canvas.width, canvas.height);
+                ctx.strokeStyle = 'rgba(103, 232, 249, 0.24)'; ctx.lineWidth = 2;
+                for (let gx=Math.floor(localRunner.x/2400)*2400-4800;gx<localRunner.x+4800;gx+=2400) for(let gy=Math.floor(localRunner.y/2400)*2400-4800;gy<localRunner.y+4800;gy+=2400){const q=worldToIso(gx,gy,0.28,{x:0,y:0});ctx.beginPath();ctx.ellipse(q.x,q.y,42,18,0,0,Math.PI*2);ctx.stroke();}
+            } else if (isoRpg.layer === 1) {
+                ctx.fillStyle = 'rgba(28, 48, 76, 0.42)'; ctx.fillRect(camX, camY, canvas.width, canvas.height);
+                ctx.strokeStyle = 'rgba(196, 181, 253, 0.3)'; ctx.lineWidth = 2;
+                for(let i=0;i<16;i++){const x=localRunner.x+(i%4-1.5)*2200,y=localRunner.y+(Math.floor(i/4)-1.5)*2200;const q=worldToIso(x,y,0.85,{x:0,y:0});ctx.beginPath();ctx.arc(q.x,q.y,18+(i%3)*7,0,Math.PI*2);ctx.stroke();}
+            }
+
+            // Dungeon and sky portals are visible landmarks on every visit.
+            for (const gate of [{p:isoRpg.gate,color:'#a78bfa',label:'HOLLOW BELOW'},{p:isoRpg.skyGate,color:'#67e8f9',label:'AETHER REACH'}]) {
+                const t=getIsoTerrainData(gate.p.x,gate.p.y),q=worldToIso(gate.p.x,gate.p.y,t.elevation,{x:0,y:0});
+                if(q.x>camX-100&&q.x<viewMaxX+100&&q.y>camY-130&&q.y<viewMaxY+130){ctx.save();ctx.translate(q.x,q.y);ctx.strokeStyle=gate.color;ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(0,-28,34,52,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle=gate.color;ctx.globalAlpha=.35;ctx.beginPath();ctx.ellipse(0,-28,25,42,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle='#fff';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(gate.label,0,-92);ctx.restore();}
             }
 
             // Shrines on isometric ground
@@ -5107,7 +5348,7 @@
             };
 
             for (const rp of remotePlayers.values()) {
-                enqueueRunner(rp, rp.label || 'Fighter', false);
+                if ((rp.isoRpgLayer ?? 0) === isoRpg.layer) enqueueRunner(rp, rp.label || 'Fighter', false);
             }
             const activeBotsIso = getActiveBots();
             for (let i = 0; i < activeBotsIso.length; i++) {
@@ -5150,6 +5391,21 @@
                     r.y = origY;
                 }
             }
+
+            // Enemies, boss health bars, loot and weapon trails (depth-sorted by world Y).
+            for (const e of isoRpg.enemies) {
+                if(e.dead||e.layer!==isoRpg.layer)continue;
+                const t=getIsoTerrainData(e.x,e.y),q=worldToIso(e.x,e.y,t.elevation,{x:0,y:0});
+                if(q.x<camX-100||q.x>viewMaxX+100||q.y<camY-140||q.y>viewMaxY+100)continue;
+                ctx.save();ctx.translate(q.x,q.y);ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(0,3,e.size*.7,e.size*.28,0,0,Math.PI*2);ctx.fill();
+                ctx.fillStyle=e.hit>0?'#fff':e.color;ctx.beginPath();ctx.arc(0,-e.size*.65,e.size*(e.type==='warden'?1.05:0.7),0,Math.PI*2);ctx.fill();
+                ctx.strokeStyle=e.type==='warden'?'#f0abfc':'rgba(255,255,255,.65)';ctx.lineWidth=e.type==='warden'?4:2;ctx.stroke();
+                ctx.fillStyle='#0f172a';ctx.fillRect(-e.size*.8,-e.size*1.55,e.size*1.6,5);ctx.fillStyle=e.type==='warden'?'#d946ef':'#ef4444';ctx.fillRect(-e.size*.8,-e.size*1.55,e.size*1.6*Math.max(0,e.hp/e.maxHp),5);
+                if(e.type==='warden'){ctx.fillStyle='#fff';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText('WARDEN',0,-e.size*1.75);}
+                ctx.restore();
+            }
+            for(const d of isoRpg.drops){if(d.layer!==isoRpg.layer)continue;const t=getIsoTerrainData(d.x,d.y),q=worldToIso(d.x,d.y,t.elevation,{x:0,y:0});ctx.save();ctx.translate(q.x,q.y-9-Math.sin(d.pulse)*4);ctx.fillStyle=d.item==='Boss Core'?'#e879f9':d.item==='Crystal Shard'?'#67e8f9':'#fbbf24';ctx.rotate(Math.PI/4);ctx.fillRect(-6,-6,12,12);ctx.restore();}
+            for(const fx of isoRpg.attackFx){ctx.globalAlpha=Math.max(0,fx.life/fx.max);ctx.strokeStyle=fx.color;ctx.lineWidth=fx.heavy?5:3;ctx.beginPath();ctx.ellipse(fx.x,fx.y,fx.range*(1-fx.life/fx.max)+10,(fx.range*(1-fx.life/fx.max)+10)*.55,0,0,Math.PI*2);ctx.stroke();}ctx.globalAlpha=1;
 
             // Ambient + Shrine particles
             if (Math.random() < 0.25 && isoParticles.length < 55) {
@@ -5206,7 +5462,7 @@
             ctx.textAlign = 'left';
             const relX = Math.round(localRunner.x - ISO_WORLD_WIDTH * 0.5);
             const relY = Math.round(localRunner.y - ISO_WORLD_HEIGHT * 0.5);
-            ctx.fillText(`🧭 ${playerBiome.name}   |   X: ${relX}, Y: ${relY}   |   Shrines: ${activatedShrines}/${isoShrines.length}`, 28, 34);
+            ctx.fillText(`🧭 ${isoRpg.layer===0?playerBiome.name:isoRpg.layer===-1?'Hollow Below':'Aether Reach'} · ${isoRpg.mode.toUpperCase()} | ${Math.round(relX)}, ${Math.round(relY)} | Shrines ${activatedShrines}/${isoShrines.length}`, 28, 34);
             ctx.restore();
 
             // Corner Isometric Minimap
@@ -5970,10 +6226,10 @@
 
         function respawnRunners() {
             scanDomPlatforms();
-            const spawnOffset = (hashString(localPlayerId) % 5) * 65;
+            const spawnOffset = (hashString(localPlayerId) % 5) * 650;
             localRunner.x = Math.min(canvas.width * 0.25 + spawnOffset, canvas.width - 100);
             if (arenaMap === 'isometric') {
-                const isoSpawn = findWalkableIsoSpawn(ISO_WORLD_WIDTH / 2 + spawnOffset, ISO_WORLD_HEIGHT / 2 + 250);
+                const isoSpawn = findWalkableIsoSpawn(ISO_WORLD_WIDTH / 2 + spawnOffset, ISO_WORLD_HEIGHT / 2 + 2500);
                 localRunner.x = isoSpawn.x;
                 localRunner.y = isoSpawn.y;
                 localRunner.isoZ = 0;
@@ -5999,7 +6255,7 @@
 
             cpuBots.forEach((bot, i) => {
                 if (arenaMap === 'isometric') {
-                    const bSpawn = findWalkableIsoSpawn(ISO_WORLD_WIDTH / 2 + (i + 1) * 95, ISO_WORLD_HEIGHT / 2 + 220);
+                    const bSpawn = findWalkableIsoSpawn(ISO_WORLD_WIDTH / 2 + (i + 1) * 950, ISO_WORLD_HEIGHT / 2 + 2200);
                     bot.x = bSpawn.x;
                     bot.y = bSpawn.y;
                     bot.isoZ = 0;
@@ -7607,6 +7863,7 @@
             if (hitstopTimer <= 0) {
                 if (arenaMap === 'isometric') {
                     stepIsometricRunner(localRunner, dt, false);
+                    updateIsoRpg(dt);
                     const activeBots = getActiveBots();
                     for (const bot of activeBots) {
                         stepIsometricRunner(bot, dt, true);
@@ -7614,7 +7871,7 @@
                     interpolateRemotePlayers(dt);
                     resolveFighterPushboxes(dt);
                     handleMultiPlayerTagLogic(dt);
-                    handleFightingLogic();
+                    // Isometric mode uses weapon-based RPG combat instead of the legacy Smash moveset.
                 } else {
                     stepRunner(localRunner, dt, false);
 
@@ -7633,12 +7890,14 @@
             if (updateMapCamera()) scanDomPlatforms();
 
             if (arenaMap === 'isometric') {
+                if (isoRpgUi) { isoRpgUi.style.display = 'block'; const controls=document.getElementById('iso-rpg-controls'); if(controls)controls.style.display='block'; }
                 drawIsometricWorldAndEntities(dt);
                 updateShockwaves(dt);
                 updateGroundSlams(dt);
                 updateBlastExplosions(dt);
                 updateParticles(dt);
             } else {
+                if (isoRpgUi) { isoRpgUi.style.display = 'none'; const controls=document.getElementById('iso-rpg-controls'); if(controls)controls.style.display='none'; }
                 if (arenaMap === 'world') {
                     followOpenWorldCamera();
                     updateAdventureProgress();
