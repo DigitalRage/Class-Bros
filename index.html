@@ -42,7 +42,7 @@
             margin: 0;
         }
 
-        #iso-webgl-terrain { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9989; }
+        #iso-webgpu-terrain { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9989; }
 
         /* Subtle Canvas-style scrollbar */
         ::-webkit-scrollbar {
@@ -169,7 +169,7 @@
 <body class="min-h-screen bg-white text-canvas-text select-none">
 
     <!-- SECRET GAME OVERLAY CANVAS -->
-    <canvas id="iso-webgl-terrain" aria-hidden="true"></canvas>
+    <canvas id="iso-webgpu-terrain" aria-hidden="true"></canvas>
     <canvas id="ui-tag-canvas"></canvas>
     <aside id="adventure-hud" class="hidden fixed top-3 left-3 z-[9998] w-[min(19rem,calc(100vw-1.5rem))] rounded-2xl border border-sky-200 bg-slate-950/85 p-3 text-white shadow-xl backdrop-blur-md" aria-live="polite">
         <div class="flex items-center justify-between gap-2">
@@ -4759,7 +4759,7 @@
 
             buildIsoPropSprites();
 
-            // 1. Precompute 181x181 world-height samples & moisture
+            // 1. Precompute 181x181 world-height samples & moisture across all CPU cores
             for (let r = 0; r < ISO_VERT_ROWS; r++) {
                 const wy = r * ISO_GRID_STEP;
                 for (let c = 0; c < ISO_VERT_COLS; c++) {
@@ -4769,6 +4769,50 @@
                     isoElevGrid[idx] = raw.elevation;
                     isoMoistGrid[idx] = raw.moisture;
                 }
+            }
+            if (typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
+                try {
+                    const coreCount = Math.min(Math.max(2, navigator.hardwareConcurrency || 4), 8);
+                    const workerSrc = `
+                        function h2(x,y){const n=Math.sin(x*127.1+y*311.7)*43758.5453123;return n-Math.floor(n);}
+                        function sn(x,y){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
+                            const a=h2(ix,iy),b=h2(ix+1,iy),c=h2(ix,iy+1),d=h2(ix+1,iy+1);
+                            return a+(b-a)*ux+(c-a)*uy+(a-b-c+d)*ux*uy;}
+                        function fbm(x,y){let v=0,a=.5,f=1;for(let i=0;i<4;i++){v+=a*sn(x*f,y*f);f*=2.02;a*=.5;}return v;}
+                        self.onmessage=function(e){
+                            const {r0,r1,cols,step,wW,wH}=e.data;
+                            const elev=new Float32Array((r1-r0)*cols), moist=new Float32Array((r1-r0)*cols);
+                            let p=0;
+                            for(let r=r0;r<r1;r++){
+                                const wy=r*step, ny=(wy-wH*.5)/(wH*.5);
+                                for(let c=0;c<cols;c++){
+                                    const wx=c*step, nx=(wx-wW*.5)/(wW*.5);
+                                    const d=Math.hypot(nx,ny);
+                                    const n1=fbm(wx*.00018,wy*.00018), n2=fbm(wx*.00065+11.4,wy*.00065-7.2);
+                                    let el=n1*.72+n2*.28-Math.pow(d,2.6)*.58+.22;
+                                    const mo=fbm(wx*.00024+42.1,wy*.00024+19.8)+ny*.16;
+                                    elev[p]=el; moist[p]=mo; p++;
+                                }
+                            }
+                            self.postMessage({r0,elev,moist},[elev.buffer,moist.buffer]);
+                        };
+                    `;
+                    const blobUrl = URL.createObjectURL(new Blob([workerSrc], { type: 'application/javascript' }));
+                    let done = 0;
+                    for (let w = 0; w < coreCount; w++) {
+                        const r0 = Math.floor((w * ISO_VERT_ROWS) / coreCount);
+                        const r1 = Math.floor(((w + 1) * ISO_VERT_ROWS) / coreCount);
+                        const wk = new Worker(blobUrl);
+                        wk.onmessage = (ev) => {
+                            isoElevGrid.set(ev.data.elev, ev.data.r0 * ISO_VERT_COLS);
+                            isoMoistGrid.set(ev.data.moist, ev.data.r0 * ISO_VERT_COLS);
+                            wk.terminate();
+                            if (++done === coreCount) URL.revokeObjectURL(blobUrl);
+                        };
+                        wk.onerror = () => { wk.terminate(); if (++done === coreCount) URL.revokeObjectURL(blobUrl); };
+                        wk.postMessage({ r0, r1, cols: ISO_VERT_COLS, step: ISO_GRID_STEP, wW: ISO_WORLD_WIDTH, wH: ISO_WORLD_HEIGHT });
+                    }
+                } catch (_) {}
             }
 
             // 2. Precompute 180x180 terrain sample coordinates, biomes, and extrusion heights
@@ -5371,115 +5415,398 @@
         }
         window.addEventListener('keydown',handleIsoRpgKey,true);
 
-        // World-space WebGL terrain renderer. Vertex positions remain in world X/Y/Z;
-        // the vertex shader applies the isometric camera projection. This keeps cave
-        // floors, walls, roofs and the surface heightfield as actual 3D mesh geometry.
-        const isoWebgl = (() => {
-            const canvas = document.getElementById('iso-webgl-terrain');
-            const gl = canvas && (canvas.getContext('webgl2', {alpha:true, antialias:true, depth:true, powerPreference:'high-performance'}) || canvas.getContext('webgl', {alpha:true, antialias:true, depth:true, powerPreference:'high-performance'}));
-            if (!gl) return null;
-            const webgl2 = !!(typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
-            const vs = webgl2 ? `#version 300 es
-                in vec3 aPos; in vec4 aColor; uniform vec2 uViewport; uniform vec2 uCamera; out vec4 vColor; out vec3 vWorld;
-                void main(){ float sx=(aPos.x-aPos.y)*(34.0/600.0)-uCamera.x; float sy=(aPos.x+aPos.y-aPos.z)*(17.0/600.0)-uCamera.y;
-                    vec2 p=vec2(sx/uViewport.x*2.0-1.0,1.0-sy/uViewport.y*2.0); float depth=clamp(0.5+(aPos.x+aPos.y+aPos.z)*0.000004,0.0,1.0);
-                    gl_Position=vec4(p,depth*2.0-1.0,1.0); vColor=aColor; vWorld=aPos; }` : `
-                attribute vec3 aPos; attribute vec4 aColor; uniform vec2 uViewport; uniform vec2 uCamera; varying vec4 vColor; varying vec3 vWorld;
-                void main(){ float sx=(aPos.x-aPos.y)*(34.0/600.0)-uCamera.x; float sy=(aPos.x+aPos.y-aPos.z)*(17.0/600.0)-uCamera.y;
-                    vec2 p=vec2(sx/uViewport.x*2.0-1.0,1.0-sy/uViewport.y*2.0); float depth=clamp(0.5+(aPos.x+aPos.y+aPos.z)*0.000004,0.0,1.0);
-                    gl_Position=vec4(p,depth*2.0-1.0,1.0); vColor=aColor; vWorld=aPos; }`;
-            const fs = webgl2 ? `#version 300 es
-precision mediump float; in vec4 vColor; in vec3 vWorld; out vec4 outColor;
-float hash(vec3 p){p=fract(p*.3183099+vec3(.1,.17,.13));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-float noise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
-void main(){float broad=noise3(vWorld*.0018);float grain=noise3(vWorld*.018);float fleck=noise3(vWorld*.075);float striation=noise3(vec3(vWorld.xy*.004,vWorld.z*.001));float material=.78+broad*.18+grain*.14+fleck*.09+striation*.08;outColor=vec4(vColor.rgb*material,vColor.a);}` : `precision mediump float; varying vec4 vColor; varying vec3 vWorld;
-float hash(vec3 p){p=fract(p*.3183099+vec3(.1,.17,.13));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-float noise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
-void main(){float broad=noise3(vWorld*.0018);float grain=noise3(vWorld*.018);float fleck=noise3(vWorld*.075);float striation=noise3(vec3(vWorld.xy*.004,vWorld.z*.001));float material=.78+broad*.18+grain*.14+fleck*.09+striation*.08;gl_FragColor=vec4(vColor.rgb*material,vColor.a);}`;
-            const compile=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh;};
-            const program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,vs));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);
-            if(!gl.getProgramParameter(program,gl.LINK_STATUS)) return null;
-            const pos=gl.getAttribLocation(program,'aPos'), color=gl.getAttribLocation(program,'aColor');
-            const viewport=gl.getUniformLocation(program,'uViewport'), camera=gl.getUniformLocation(program,'uCamera');
-            const buffer=gl.createBuffer(), vertices=[];
-            const push=(x,y,z,c)=>vertices.push(x,y,z,c[0],c[1],c[2],c[3]);
-            const tri=(a,b,c,col)=>{push(a[0],a[1],a[2],col);push(b[0],b[1],b[2],col);push(c[0],c[1],c[2],col);};
-            const terrainZ=(elevation)=>(elevation-0.18)*(420*600/17);
-            function resize(){const dpr=Math.min(1.75,window.devicePixelRatio||1),w=Math.max(1,Math.floor(innerWidth*dpr)),h=Math.max(1,Math.floor(innerHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);}
-            function render(camX,camY,playerX,playerY){
-                resize();vertices.length=0;gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-                gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-                const dpr=Math.min(1.75,window.devicePixelRatio||1),w=canvas.width,h=canvas.height;
-                const meshStep=180;
-                const spanX=Math.min(15000,Math.max(7000,(w/dpr)/(ISO_TILE_W*.5/600)*.36)),spanY=Math.min(15000,Math.max(7000,(h/dpr)/(ISO_TILE_H*.5/600)*.36));
-                const minX=Math.max(0,playerX-spanX),maxX=Math.min(ISO_WORLD_WIDTH,playerX+spanX),minY=Math.max(0,playerY-spanY),maxY=Math.min(ISO_WORLD_HEIGHT,playerY+spanY);
-                const c0=Math.floor(minX/meshStep),c1=Math.ceil(maxX/meshStep),r0=Math.floor(minY/meshStep),r1=Math.ceil(maxY/meshStep);
-                const vertex=(wx,wy)=>{const t=computeRawIsoTerrain(wx,wy);return [wx,wy,terrainZ(t.elevation)];};
-                // Continuous high-resolution procedural surface. Triangles are GPU tessellation only;
-                // there are no visible tile borders, flat tile tops, or old map cells.
-                for(let r=r0;r<r1;r++)for(let c=c0;c<c1;c++){
-                    const wx=c*meshStep,wy=r*meshStep,cx=wx+meshStep*.5,cy=wy+meshStep*.5;
-                    if(Math.hypot(cx-ISO_CAVE_ENTRANCE.x,cy-ISO_CAVE_ENTRANCE.y)<ISO_CAVE_ENTRANCE.radius*0.92)continue;
-                    const a=vertex(wx,wy),b=vertex(wx+meshStep,wy),d=vertex(wx,wy+meshStep),e=vertex(wx+meshStep,wy+meshStep);
-                    const t=computeRawIsoTerrain(cx,cy),biome=getIsoBiome(t.elevation,t.moisture);let col=[.28,.55,.32,1];
-                    if(biome===ISO_BIOMES.DEEP_OCEAN)col=[.07,.20,.34,1];else if(biome===ISO_BIOMES.SHALLOWS)col=[.12,.35,.52,1];else if(biome===ISO_BIOMES.COAST)col=[.69,.58,.36,1];else if(biome===ISO_BIOMES.SNOWCAP)col=[.78,.83,.84,1];else if(biome===ISO_BIOMES.CRAGS)col=[.38,.39,.40,1];else if(biome===ISO_BIOMES.DUNES)col=[.62,.48,.29,1];else if(biome===ISO_BIOMES.CANOPY)col=[.13,.34,.23,1];
-                    const slope=Math.min(1,Math.hypot(a[2]-b[2],a[2]-d[2])/(meshStep*.22));
-                    if(slope>.62 && biome!==ISO_BIOMES.DEEP_OCEAN && biome!==ISO_BIOMES.SHALLOWS)col=[.24,.25,.27,1];
-                    const grain=isoFbm(cx*.0017+13,cy*.0017-29);const strata=0.94+grain*.15+(isoFbm(cx*.00055,cy*.00055)-.5)*.16;const shade=.72+Math.min(.28,Math.max(0,t.elevation)*.28)-slope*.16;col=[col[0]*shade*strata,col[1]*shade*strata,col[2]*shade*strata,1];
-                    tri(a,b,d,col);tri(b,e,d,col);
+        // World-space WebGPU terrain renderer (with reduced polygon density & automatic Canvas2D fallback).
+        // Vertex positions remain in world X/Y/Z; the WGSL vertex shader applies the isometric camera projection.
+        const isoWebgpu = (() => {
+            const gpuCanvas = document.getElementById('iso-webgpu-terrain');
+            if (!gpuCanvas || typeof navigator === 'undefined' || !navigator.gpu) return null;
+
+            const wgslCode = /* wgsl */`
+                struct Uniforms {
+                    viewport: vec2<f32>,
+                    camera: vec2<f32>,
+                };
+                @group(0) @binding(0) var<uniform> u: Uniforms;
+
+                struct VsIn {
+                    @location(0) pos: vec3<f32>,
+                    @location(1) color: vec4<f32>,
+                };
+
+                struct VsOut {
+                    @builtin(position) clipPos: vec4<f32>,
+                    @location(0) color: vec4<f32>,
+                    @location(1) worldPos: vec3<f32>,
+                };
+
+                @vertex
+                fn vsMain(in: VsIn) -> VsOut {
+                    let sx = (in.pos.x - in.pos.y) * (34.0 / 600.0) - u.camera.x;
+                    let sy = (in.pos.x + in.pos.y - in.pos.z) * (17.0 / 600.0) - u.camera.y;
+                    let p = vec2<f32>(
+                        (sx / max(1.0, u.viewport.x)) * 2.0 - 1.0,
+                        1.0 - (sy / max(1.0, u.viewport.y)) * 2.0
+                    );
+                    let depth = clamp(0.5 + (in.pos.x + in.pos.y + in.pos.z) * 0.000004, 0.0, 1.0);
+                    var out: VsOut;
+                    out.clipPos = vec4<f32>(p, depth, 1.0);
+                    out.color = in.color;
+                    out.worldPos = in.pos;
+                    return out;
                 }
-                // Elliptical tunnel cross-sections are constructed in world coordinates.
-                // Each ring has horizontal width and vertical clearance; the roof and
-                // floor are continuous mesh surfaces rather than screen-space strokes.
-                const tunnel=(path)=>{
-                    const pts=path.pts;let total=0,lens=[];for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);lens.push(l);total+=l;}
-                    let walked=0;const rings=[],ringCount=24,step=Math.max(150,Math.min(260,path.width*.52));
-                    for(let i=1;i<pts.length;i++){
-                        const a=pts[i-1],b=pts[i],len=lens[i-1],n=Math.max(2,Math.ceil(len/step));
-                        for(let k=0;k<n;k++){
-                            const t=k/n,wx=a[0]+(b[0]-a[0])*t,wy=a[1]+(b[1]-a[1])*t;
-                            const depth=path.depth0+(path.depth1-path.depth0)*((walked+len*t)/total);
-                            const dx=(b[0]-a[0])/len,dy=(b[1]-a[1])/len,nx=-dy,ny=dx;
-                            const surface=terrainZ(getIsoTerrainData(wx,wy).elevation),radius=path.width*.92,vertical=path.width*.72;
-                            const centerZ=surface-depth*(310*600/17)-vertical*.12,ring=[];
-                            for(let j=0;j<ringCount;j++){const th=j/ringCount*Math.PI*2;ring.push([wx+nx*Math.cos(th)*radius,wy+ny*Math.cos(th)*radius,centerZ+Math.sin(th)*vertical]);}
+
+                fn hash3(p_in: vec3<f32>) -> f32 {
+                    var p = fract(p_in * 0.3183099 + vec3<f32>(0.1, 0.17, 0.13));
+                    p = p * 17.0;
+                    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+                }
+
+                fn noise3(p: vec3<f32>) -> f32 {
+                    let i = floor(p);
+                    var f = fract(p);
+                    f = f * f * (3.0 - 2.0 * f);
+                    return mix(
+                        mix(
+                            mix(hash3(i), hash3(i + vec3<f32>(1.0, 0.0, 0.0)), f.x),
+                            mix(hash3(i + vec3<f32>(0.0, 1.0, 0.0)), hash3(i + vec3<f32>(1.0, 1.0, 0.0)), f.x),
+                            f.y
+                        ),
+                        mix(
+                            mix(hash3(i + vec3<f32>(0.0, 0.0, 1.0)), hash3(i + vec3<f32>(1.0, 0.0, 1.0)), f.x),
+                            mix(hash3(i + vec3<f32>(0.0, 1.0, 1.0)), hash3(i + vec3<f32>(1.0, 1.0, 1.0)), f.x),
+                            f.y
+                        ),
+                        f.z
+                    );
+                }
+
+                @fragment
+                fn fsMain(in: VsOut) -> @location(0) vec4<f32> {
+                    let broad = noise3(in.worldPos * 0.0018);
+                    let grain = noise3(in.worldPos * 0.018);
+                    let fleck = noise3(in.worldPos * 0.075);
+                    let striation = noise3(vec3<f32>(in.worldPos.xy * 0.004, in.worldPos.z * 0.001));
+                    let material = 0.78 + broad * 0.18 + grain * 0.14 + fleck * 0.09 + striation * 0.08;
+                    return vec4<f32>(in.color.rgb * material, in.color.a);
+                }
+            `;
+
+            const state = {
+                ready: false,
+                device: null,
+                context: null,
+                pipeline: null,
+                uniformBuffer: null,
+                bindGroup: null,
+                vertexBuffer: null,
+                vertexBufferCapacity: 0,
+                depthTexture: null,
+                depthW: 0,
+                depthH: 0
+            };
+
+            (async () => {
+                try {
+                    const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+                    if (!adapter) return;
+                    const device = await adapter.requestDevice();
+                    const context = gpuCanvas.getContext('webgpu');
+                    if (!context) return;
+
+                    const format = navigator.gpu.getPreferredCanvasFormat();
+                    context.configure({ device, format, alphaMode: 'premultiplied' });
+
+                    const module = device.createShaderModule({ code: wgslCode });
+                    const uniformBuffer = device.createBuffer({
+                        size: 16,
+                        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+                    });
+
+                    const bindGroupLayout = device.createBindGroupLayout({
+                        entries: [{
+                            binding: 0,
+                            visibility: GPUShaderStage.VERTEX,
+                            buffer: { type: 'uniform' }
+                        }]
+                    });
+
+                    const pipeline = device.createRenderPipeline({
+                        layout: device.createPipelineLayout({ bindGroupLayouts: [bindGroupLayout] }),
+                        vertex: {
+                            module,
+                            entryPoint: 'vsMain',
+                            buffers: [{
+                                arrayStride: 7 * 4,
+                                attributes: [
+                                    { shaderLocation: 0, offset: 0, format: 'float32x3' },
+                                    { shaderLocation: 1, offset: 3 * 4, format: 'float32x4' }
+                                ]
+                            }]
+                        },
+                        fragment: {
+                            module,
+                            entryPoint: 'fsMain',
+                            targets: [{
+                                format,
+                                blend: {
+                                    color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+                                    alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }
+                                }
+                            }]
+                        },
+                        primitive: { topology: 'triangle-list', cullMode: 'none' },
+                        depthStencil: {
+                            format: 'depth24plus',
+                            depthWriteEnabled: true,
+                            depthCompare: 'less-equal'
+                        }
+                    });
+
+                    const bindGroup = device.createBindGroup({
+                        layout: bindGroupLayout,
+                        entries: [{ binding: 0, resource: { buffer: uniformBuffer } }]
+                    });
+
+                    state.device = device;
+                    state.context = context;
+                    state.pipeline = pipeline;
+                    state.uniformBuffer = uniformBuffer;
+                    state.bindGroup = bindGroup;
+                    state.ready = true;
+                } catch (_) {
+                    state.ready = false;
+                }
+            })();
+
+            // Pre-allocated typed vertex scratch buffer (avoids per-frame array growth & GC churn)
+            let vertexScratch = new Float32Array(7 * 3 * 16384);
+            let vPtr = 0;
+
+            const pushVertex = (x, y, z, r, g, b, a) => {
+                if (vPtr + 7 > vertexScratch.length) {
+                    const next = new Float32Array(vertexScratch.length * 2);
+                    next.set(vertexScratch);
+                    vertexScratch = next;
+                }
+                vertexScratch[vPtr++] = x;
+                vertexScratch[vPtr++] = y;
+                vertexScratch[vPtr++] = z;
+                vertexScratch[vPtr++] = r;
+                vertexScratch[vPtr++] = g;
+                vertexScratch[vPtr++] = b;
+                vertexScratch[vPtr++] = a;
+            };
+
+            const tri = (a, b, c, col) => {
+                pushVertex(a[0], a[1], a[2], col[0], col[1], col[2], col[3]);
+                pushVertex(b[0], b[1], b[2], col[0], col[1], col[2], col[3]);
+                pushVertex(c[0], c[1], c[2], col[0], col[1], col[2], col[3]);
+            };
+
+            const terrainZ = (elevation) => (elevation - 0.18) * (420 * 600 / 17);
+            const uniformScratch = new Float32Array(4);
+
+            function ensureSizeAndDepth() {
+                const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+                const w = Math.max(1, Math.floor(innerWidth * dpr));
+                const h = Math.max(1, Math.floor(innerHeight * dpr));
+                if (gpuCanvas.width !== w || gpuCanvas.height !== h) {
+                    gpuCanvas.width = w;
+                    gpuCanvas.height = h;
+                }
+                if (!state.depthTexture || state.depthW !== w || state.depthH !== h) {
+                    if (state.depthTexture) state.depthTexture.destroy();
+                    state.depthTexture = state.device.createTexture({
+                        size: [w, h],
+                        format: 'depth24plus',
+                        usage: GPUTextureUsage.RENDER_ATTACHMENT
+                    });
+                    state.depthW = w;
+                    state.depthH = h;
+                }
+                return { dpr, w, h };
+            }
+
+            function render(camX, camY, playerX, playerY) {
+                if (!state.ready) return false;
+                const { dpr, w, h } = ensureSizeAndDepth();
+                vPtr = 0;
+
+                // Reduced polygon density (meshStep = 400 matches precomputed grid & cuts surface triangles by ~5x)
+                const meshStep = 400;
+                const spanX = Math.min(14000, Math.max(6800, (w / dpr) / (ISO_TILE_W * 0.5 / 600) * 0.35));
+                const spanY = Math.min(14000, Math.max(6800, (h / dpr) / (ISO_TILE_H * 0.5 / 600) * 0.35));
+                const minX = Math.max(0, playerX - spanX);
+                const maxX = Math.min(ISO_WORLD_WIDTH, playerX + spanX);
+                const minY = Math.max(0, playerY - spanY);
+                const maxY = Math.min(ISO_WORLD_HEIGHT, playerY + spanY);
+                const c0 = Math.floor(minX / meshStep);
+                const c1 = Math.ceil(maxX / meshStep);
+                const r0 = Math.floor(minY / meshStep);
+                const r1 = Math.ceil(maxY / meshStep);
+
+                // Fast bilinear lookup from precomputed grid (no redundant 8-octave fBm per vertex!)
+                const vertex = (wx, wy) => [wx, wy, terrainZ(getIsoTerrainData(wx, wy).elevation)];
+
+                for (let r = r0; r < r1; r++) {
+                    for (let c = c0; c < c1; c++) {
+                        const wx = c * meshStep;
+                        const wy = r * meshStep;
+                        const cx = wx + meshStep * 0.5;
+                        const cy = wy + meshStep * 0.5;
+                        if (Math.hypot(cx - ISO_CAVE_ENTRANCE.x, cy - ISO_CAVE_ENTRANCE.y) < ISO_CAVE_ENTRANCE.radius * 0.92) continue;
+
+                        const a = vertex(wx, wy);
+                        const b = vertex(wx + meshStep, wy);
+                        const d = vertex(wx, wy + meshStep);
+                        const e = vertex(wx + meshStep, wy + meshStep);
+
+                        const t = getIsoTerrainData(cx, cy);
+                        const biome = getIsoBiome(t.elevation, t.moisture);
+                        let col = [0.28, 0.55, 0.32, 1];
+                        if (biome === ISO_BIOMES.DEEP_OCEAN) col = [0.07, 0.20, 0.34, 1];
+                        else if (biome === ISO_BIOMES.SHALLOWS) col = [0.12, 0.35, 0.52, 1];
+                        else if (biome === ISO_BIOMES.COAST) col = [0.69, 0.58, 0.36, 1];
+                        else if (biome === ISO_BIOMES.SNOWCAP) col = [0.78, 0.83, 0.84, 1];
+                        else if (biome === ISO_BIOMES.CRAGS) col = [0.38, 0.39, 0.40, 1];
+                        else if (biome === ISO_BIOMES.DUNES) col = [0.62, 0.48, 0.29, 1];
+                        else if (biome === ISO_BIOMES.CANOPY) col = [0.13, 0.34, 0.23, 1];
+
+                        const slope = Math.min(1, Math.hypot(a[2] - b[2], a[2] - d[2]) / (meshStep * 0.22));
+                        if (slope > 0.62 && biome !== ISO_BIOMES.DEEP_OCEAN && biome !== ISO_BIOMES.SHALLOWS) {
+                            col = [0.24, 0.25, 0.27, 1];
+                        }
+                        const shade = 0.76 + Math.min(0.28, Math.max(0, t.elevation) * 0.28) - slope * 0.14;
+                        col = [col[0] * shade, col[1] * shade, col[2] * shade, 1];
+                        tri(a, b, d, col);
+                        tri(b, e, d, col);
+                    }
+                }
+
+                // Low-poly tunnel cross-sections (10-sided rings & coarser axial step for 4x fewer tunnel triangles)
+                const tunnel = (path) => {
+                    const pts = path.pts;
+                    let total = 0;
+                    const lens = [];
+                    for (let i = 1; i < pts.length; i++) {
+                        const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+                        lens.push(l);
+                        total += l;
+                    }
+                    let walked = 0;
+                    const rings = [];
+                    const ringCount = 10;
+                    const step = Math.max(320, Math.min(520, path.width * 1.1));
+                    for (let i = 1; i < pts.length; i++) {
+                        const a = pts[i - 1], b = pts[i], len = lens[i - 1], n = Math.max(2, Math.ceil(len / step));
+                        for (let k = 0; k < n; k++) {
+                            const t = k / n, wx = a[0] + (b[0] - a[0]) * t, wy = a[1] + (b[1] - a[1]) * t;
+                            const depth = path.depth0 + (path.depth1 - path.depth0) * ((walked + len * t) / total);
+                            const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len, nx = -dy, ny = dx;
+                            const surface = terrainZ(getIsoTerrainData(wx, wy).elevation), radius = path.width * 0.92, vertical = path.width * 0.72;
+                            const centerZ = surface - depth * (310 * 600 / 17) - vertical * 0.12, ring = [];
+                            for (let j = 0; j < ringCount; j++) {
+                                const th = (j / ringCount) * Math.PI * 2;
+                                ring.push([wx + nx * Math.cos(th) * radius, wy + ny * Math.cos(th) * radius, centerZ + Math.sin(th) * vertical]);
+                            }
                             rings.push(ring);
                         }
-                        walked+=len;
+                        walked += len;
                     }
-                    const last=pts[pts.length-1],prev=pts[pts.length-2],dx=(last[0]-prev[0])/Math.hypot(last[0]-prev[0],last[1]-prev[1]),dy=(last[1]-prev[1])/Math.hypot(last[0]-prev[0],last[1]-prev[1]);
-                    const depth=path.depth1,surface=terrainZ(getIsoTerrainData(last[0],last[1]).elevation),radius=path.width*.92,vertical=path.width*.72,centerZ=surface-depth*(310*600/17)-vertical*.12,ring=[];
-                    for(let j=0;j<ringCount;j++){const th=j/ringCount*Math.PI*2;ring.push([last[0]-dy*Math.cos(th)*radius,last[1]+dx*Math.cos(th)*radius,centerZ+Math.sin(th)*vertical]);}rings.push(ring);
-                    const rock=[.18,.21,.25,1],floor=[.31,.28,.22,1],roof=[.10,.13,.17,1];
-                    for(let i=1;i<rings.length;i++)for(let j=0;j<ringCount;j++){
-                        const k=(j+1)%ringCount,A=rings[i-1][j],B=rings[i-1][k],C=rings[i][j],D=rings[i][k];
-                        const mid=Math.sin((j+.5)/ringCount*Math.PI*2),material=mid<-.45?floor:(mid>.45?roof:rock);
-                        tri(A,C,B,material);tri(B,C,D,material);
+                    const last = pts[pts.length - 1], prev = pts[pts.length - 2];
+                    const lDist = Math.hypot(last[0] - prev[0], last[1] - prev[1]);
+                    const dx = (last[0] - prev[0]) / lDist, dy = (last[1] - prev[1]) / lDist;
+                    const depth = path.depth1, surface = terrainZ(getIsoTerrainData(last[0], last[1]).elevation);
+                    const radius = path.width * 0.92, vertical = path.width * 0.72, centerZ = surface - depth * (310 * 600 / 17) - vertical * 0.12, ring = [];
+                    for (let j = 0; j < ringCount; j++) {
+                        const th = (j / ringCount) * Math.PI * 2;
+                        ring.push([last[0] - dy * Math.cos(th) * radius, last[1] + dx * Math.cos(th) * radius, centerZ + Math.sin(th) * vertical]);
+                    }
+                    rings.push(ring);
+                    const rock = [0.18, 0.21, 0.25, 1], floor = [0.31, 0.28, 0.22, 1], roof = [0.10, 0.13, 0.17, 1];
+                    for (let i = 1; i < rings.length; i++) {
+                        for (let j = 0; j < ringCount; j++) {
+                            const k = (j + 1) % ringCount, A = rings[i - 1][j], B = rings[i - 1][k], C = rings[i][j], D = rings[i][k];
+                            const mid = Math.sin(((j + 0.5) / ringCount) * Math.PI * 2);
+                            const material = mid < -0.45 ? floor : (mid > 0.45 ? roof : rock);
+                            tri(A, C, B, material);
+                            tri(B, C, D, material);
+                        }
                     }
                 };
-                for(const path of ISO_CAVE_PATHS)tunnel(path);
-                // Chamber floors and retaining walls are separate world-space meshes,
-                // widening the authored junctions into walkable dungeon rooms.
-                for(const room of ISO_CAVE_ROOMS){
-                    const surface=terrainZ(getIsoTerrainData(room.x,room.y).elevation);
-                    const floorZ=surface-room.depth*(310*600/17)-room.r*.55;
-                    const wallTop=floorZ+room.r*1.05,segments=24,outer=room.r*.92;
-                    const center=[room.x,room.y,floorZ],floorColor=[.27,.25,.21,1],wallColor=[.16,.19,.23,1];
-                    for(let j=0;j<segments;j++){
-                        const a=j/segments*Math.PI*2,b=(j+1)/segments*Math.PI*2;
-                        const p0=[room.x+Math.cos(a)*outer,room.y+Math.sin(a)*outer,floorZ];
-                        const p1=[room.x+Math.cos(b)*outer,room.y+Math.sin(b)*outer,floorZ];
-                        const q0=[p0[0],p0[1],wallTop],q1=[p1[0],p1[1],wallTop];
-                        tri(center,p0,p1,floorColor);tri(p0,q0,p1,wallColor);tri(p1,q0,q1,wallColor);
+                for (const path of ISO_CAVE_PATHS) tunnel(path);
+
+                // Low-poly dungeon chambers (12 segments instead of 24)
+                for (const room of ISO_CAVE_ROOMS) {
+                    const surface = terrainZ(getIsoTerrainData(room.x, room.y).elevation);
+                    const floorZ = surface - room.depth * (310 * 600 / 17) - room.r * 0.55;
+                    const wallTop = floorZ + room.r * 1.05, segments = 12, outer = room.r * 0.92;
+                    const center = [room.x, room.y, floorZ], floorColor = [0.27, 0.25, 0.21, 1], wallColor = [0.16, 0.19, 0.23, 1];
+                    for (let j = 0; j < segments; j++) {
+                        const a = (j / segments) * Math.PI * 2, b = ((j + 1) / segments) * Math.PI * 2;
+                        const p0 = [room.x + Math.cos(a) * outer, room.y + Math.sin(a) * outer, floorZ];
+                        const p1 = [room.x + Math.cos(b) * outer, room.y + Math.sin(b) * outer, floorZ];
+                        const q0 = [p0[0], p0[1], wallTop], q1 = [p1[0], p1[1], wallTop];
+                        tri(center, p0, p1, floorColor);
+                        tri(p0, q0, p1, wallColor);
+                        tri(p1, q0, q1, wallColor);
                     }
                 }
-                gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);
-                const stride=7*4;gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,stride,0);gl.enableVertexAttribArray(color);gl.vertexAttribPointer(color,4,gl.FLOAT,false,stride,12);
-                gl.uniform2f(viewport,innerWidth,innerHeight);gl.uniform2f(camera,camX,camY);gl.drawArrays(gl.TRIANGLES,0,vertices.length/7);
+
+                const vertexCount = (vPtr / 7) | 0;
+                if (vertexCount === 0) return true;
+
+                const requiredBytes = vPtr * 4;
+                if (!state.vertexBuffer || state.vertexBufferCapacity < requiredBytes) {
+                    if (state.vertexBuffer) state.vertexBuffer.destroy();
+                    state.vertexBufferCapacity = Math.max(requiredBytes, 1024 * 1024);
+                    state.vertexBuffer = state.device.createBuffer({
+                        size: state.vertexBufferCapacity,
+                        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
+                    });
+                }
+
+                uniformScratch[0] = innerWidth;
+                uniformScratch[1] = innerHeight;
+                uniformScratch[2] = camX;
+                uniformScratch[3] = camY;
+                state.device.queue.writeBuffer(state.uniformBuffer, 0, uniformScratch);
+                state.device.queue.writeBuffer(state.vertexBuffer, 0, vertexScratch.subarray(0, vPtr));
+
+                const encoder = state.device.createCommandEncoder();
+                const pass = encoder.beginRenderPass({
+                    colorAttachments: [{
+                        view: state.context.getCurrentTexture().createView(),
+                        clearValue: { r: 0, g: 0, b: 0, a: 0 },
+                        loadOp: 'clear',
+                        storeOp: 'store'
+                    }],
+                    depthStencilAttachment: {
+                        view: state.depthTexture.createView(),
+                        depthClearValue: 1.0,
+                        depthLoadOp: 'clear',
+                        depthStoreOp: 'store'
+                    }
+                });
+                pass.setPipeline(state.pipeline);
+                pass.setBindGroup(0, state.bindGroup);
+                pass.setVertexBuffer(0, state.vertexBuffer);
+                pass.draw(vertexCount, 1, 0, 0);
+                pass.end();
+                state.device.queue.submit([encoder.finish()]);
+                return true;
             }
-            return {render};
+
+            function hide() {
+                gpuCanvas.style.display = 'none';
+            }
+
+            function show() {
+                gpuCanvas.style.display = 'block';
+            }
+
+            return { render, hide, show, isReady: () => state.ready };
         })();
-        const ISO_WEBGL_ACTIVE = !!isoWebgl;
 
         function drawIsometricWorldAndEntities(dt) {
             if (!isoInitialized) initializeIsometricWorld();
@@ -5494,8 +5821,9 @@ void main(){float broad=noise3(vWorld*.0018);float grain=noise3(vWorld*.018);flo
             isoCamera.x += (targetIso.x - canvas.width * 0.5 - isoCamera.x) * camLerp;
             isoCamera.y += (targetIso.y - canvas.height * 0.5 - isoCamera.y) * camLerp;
 
-            if (ISO_WEBGL_ACTIVE) { ctx.clearRect(0, 0, canvas.width, canvas.height); isoWebgl.render(isoCamera.x, isoCamera.y, localRunner.x, localRunner.y); }
-            else { ctx.fillStyle = '#112a46'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+            const usedWebGpu = !!(isoWebgpu && isoWebgpu.render(isoCamera.x, isoCamera.y, localRunner.x, localRunner.y));
+            if (usedWebGpu) { isoWebgpu.show(); ctx.clearRect(0, 0, canvas.width, canvas.height); }
+            else { if (isoWebgpu) isoWebgpu.hide(); ctx.fillStyle = '#112a46'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
 
             const camX = isoCamera.x;
             const camY = isoCamera.y;
@@ -5522,7 +5850,7 @@ void main(){float broad=noise3(vWorld*.0018);float grain=noise3(vWorld*.018);flo
             const maxSRow = Math.min(ISO_SECTOR_ROWS - 1, (maxRow / ISO_SECTOR_TILES) | 0);
 
             // GPU terrain replaces the old flat 2D sector blits when WebGL2 is available.
-            if (!ISO_WEBGL_ACTIVE) for (let sRow = minSRow; sRow <= maxSRow; sRow++) {
+            if (!usedWebGpu) for (let sRow = minSRow; sRow <= maxSRow; sRow++) {
                 for (let sCol = minSCol; sCol <= maxSCol; sCol++) {
                     const sector = getOrBakeIsoSector(sRow, sCol);
                     if (sector.x + sector.w < camX || sector.x > viewMaxX ||
@@ -5533,7 +5861,7 @@ void main(){float broad=noise3(vWorld*.0018);float grain=noise3(vWorld*.018);flo
                 }
             }
             // Legacy 2D cave illustration is fallback-only; WebGL draws closed 3D tunnel meshes.
-            if (!ISO_WEBGL_ACTIVE) {
+            if (!usedWebGpu) {
             // Physical cave: surface aperture, sloping ramp, narrow corridors and chambers.
             // The floor is rendered below the missing surface tiles; dark rock shoulders
             // and repeated ribs create a tight, low-ceiling tunnel silhouette.
@@ -8205,6 +8533,7 @@ void main(){float broad=noise3(vWorld*.0018);float grain=noise3(vWorld*.018);flo
                 updateBlastExplosions(dt);
                 updateParticles(dt);
             } else {
+                if (isoWebgpu) isoWebgpu.hide();
                 if (isoRpgUi) { isoRpgUi.style.display = 'none'; const controls=document.getElementById('iso-rpg-controls'); if(controls)controls.style.display='none'; }
                 if (arenaMap === 'world') {
                     followOpenWorldCamera();
