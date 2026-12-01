@@ -5632,14 +5632,26 @@
                 const { dpr, w, h } = ensureSizeAndDepth();
                 vPtr = 0;
 
-                // Reduced polygon density (meshStep = 400 matches precomputed grid & cuts surface triangles by ~5x)
+                // Exact inverse-isometric viewport bounds with generous elevation margin (never clips on wide/4K displays)
                 const meshStep = 400;
-                const spanX = Math.min(14000, Math.max(6800, (w / dpr) / (ISO_TILE_W * 0.5 / 600) * 0.35));
-                const spanY = Math.min(14000, Math.max(6800, (h / dpr) / (ISO_TILE_H * 0.5 / 600) * 0.35));
-                const minX = Math.max(0, playerX - spanX);
-                const maxX = Math.min(ISO_WORLD_WIDTH, playerX + spanX);
-                const minY = Math.max(0, playerY - spanY);
-                const maxY = Math.min(ISO_WORLD_HEIGHT, playerY + spanY);
+                const viewW = w / dpr;
+                const viewH = h / dpr;
+                const isoLeft = camX - 900;
+                const isoRight = camX + viewW + 900;
+                const isoTop = camY - 1400;
+                const isoBottom = camY + viewH + 2600; // extra bottom margin for high-elevation terrain lifted upward on screen
+
+                // Inverse of: sx = (wx - wy) * (34 / 600), sy = (wx + wy) * (17 / 600)
+                // => wx - wy = sx * (600 / 34), wx + wy = sy * (600 / 17)
+                const uMin = isoLeft * (600 / 34);
+                const uMax = isoRight * (600 / 34);
+                const vMin = isoTop * (600 / 17);
+                const vMax = isoBottom * (600 / 17);
+
+                const minX = Math.max(0, Math.floor((uMin + vMin) * 0.5));
+                const maxX = Math.min(ISO_WORLD_WIDTH, Math.ceil((uMax + vMax) * 0.5));
+                const minY = Math.max(0, Math.floor((vMin - uMax) * 0.5));
+                const maxY = Math.min(ISO_WORLD_HEIGHT, Math.ceil((vMax - uMin) * 0.5));
                 const c0 = Math.floor(minX / meshStep);
                 const c1 = Math.ceil(maxX / meshStep);
                 const r0 = Math.floor(minY / meshStep);
@@ -5654,6 +5666,9 @@
                         const wy = r * meshStep;
                         const cx = wx + meshStep * 0.5;
                         const cy = wy + meshStep * 0.5;
+                        const cu = cx - cy;
+                        const cv = cx + cy;
+                        if (cu < uMin - 800 || cu > uMax + 800 || cv < vMin - 800 || cv > vMax + 800) continue;
                         if (Math.hypot(cx - ISO_CAVE_ENTRANCE.x, cy - ISO_CAVE_ENTRANCE.y) < ISO_CAVE_ENTRANCE.radius * 0.92) continue;
 
                         const a = vertex(wx, wy);
@@ -5777,7 +5792,7 @@
                 const pass = encoder.beginRenderPass({
                     colorAttachments: [{
                         view: state.context.getCurrentTexture().createView(),
-                        clearValue: { r: 0, g: 0, b: 0, a: 0 },
+                        clearValue: { r: 0.068, g: 0.178, b: 0.295, a: 1.0 },
                         loadOp: 'clear',
                         storeOp: 'store'
                     }],
