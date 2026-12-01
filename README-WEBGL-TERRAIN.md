@@ -24,3 +24,8 @@ This is an incremental world-space mesh conversion, not a finished AAA 3D engine
 ## Run
 
 Open `index.html` in a modern browser. For GitHub Pages, publish the project contents as usual. WebGL is browser-native and does not require a CDN. The existing project still uses its pre-existing external dependencies for unrelated systems.
+
+
+## New procedural world
+
+See [README-NEW-WORLD.md](README-NEW-WORLD.md) for the replacement Shattered Crown generator, stronger vertical relief, 400-unit continuous-heightfield sampling, and validation notes. The prior radial island/river formula has been removed.

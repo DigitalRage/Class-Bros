@@ -4272,7 +4272,7 @@
         let worldBouncePads = [];
 
         // =========================================================================
-        // 2.5D ISOMETRIC OPEN WORLD ENGINE (Rust/WASM Kernel + Pre-Baked Geometry Sectors)
+        // PROCEDURAL 3D ISOMETRIC CONTINENT (GPU heightfield + streamed terrain sectors)
         // =========================================================================
         const ISO_WORLD_WIDTH = 72000;
         const ISO_WORLD_HEIGHT = 72000;
@@ -4335,22 +4335,22 @@
             return best;
         }
         function isoProjectedPoint(wx,wy,elevation,out={x:0,y:0}) { const cave=isoCaveSample(wx,wy);worldToIso(wx,wy,elevation,out);if(cave.inside)out.y+=cave.depth*190;return out; }
-        const ISO_GRID_STEP = 600;
-        const ISO_GRID_COLS = 120;
-        const ISO_GRID_ROWS = 120;
-        const ISO_VERT_COLS = 121;
-        const ISO_VERT_ROWS = 121;
+        const ISO_GRID_STEP = 400;
+        const ISO_GRID_COLS = 180;
+        const ISO_GRID_ROWS = 180;
+        const ISO_VERT_COLS = 181;
+        const ISO_VERT_ROWS = 181;
         const ISO_TILE_W = 68;
         const ISO_TILE_H = 34;
-        const ISO_ELEV_SCALE = 64;
+        const ISO_ELEV_SCALE = 220;
         const ISO_CHUNK_SIZE = 3000;
         const ISO_CHUNK_COLS = 24;
         const ISO_CHUNK_ROWS = 24;
-        const ISO_SECTOR_TILES = 10; // 10x10 tiles per pre-baked terrain geometry sector (12x12 sectors)
-        const ISO_SECTOR_COLS = 12;
-        const ISO_SECTOR_ROWS = 12;
+        const ISO_SECTOR_TILES = 10; // 10x10 tiles per pre-baked terrain geometry sector (18x18 sectors)
+        const ISO_SECTOR_COLS = 18;
+        const ISO_SECTOR_ROWS = 18;
 
-        const ISO_WASM_BASE64 = ""; // Rebuild with rust-iso-engine/build_wasm.sh to enable the 120x120 Rust kernel.
+        const ISO_WASM_BASE64 = ""; // Rebuild with rust-iso-engine/build_wasm.sh to enable the 180x180 terrain sample kernel.
         let isoWasmExports = null;
         let isoWasmMemory = null;
         let isoWasmSynced = false;
@@ -4459,22 +4459,57 @@
             return value;
         }
 
+        // NEW WORLD GENERATOR — not the previous flat island + decorative river.
+        // The world is a continuous sampled heightfield with a strong macro silhouette:
+        // a volcanic mountain arc, split highlands, eroded mesas, a starter basin,
+        // and deep winding canyons. Grid cells are only mesh sampling points; they
+        // no longer define the shape or layout of the world.
         function computeRawIsoTerrain(wx, wy) {
-            const nx = (wx - ISO_WORLD_WIDTH * 0.5) / (ISO_WORLD_WIDTH * 0.5);
-            const ny = (wy - ISO_WORLD_HEIGHT * 0.5) / (ISO_WORLD_HEIGHT * 0.5);
-            const distFromCenter = Math.hypot(nx, ny);
+            const nx = (wx / ISO_WORLD_WIDTH) * 2 - 1;
+            const ny = (wy / ISO_WORLD_HEIGHT) * 2 - 1;
+            const coastNoise = isoFbm(wx * 0.000035 + 71.2, wy * 0.000035 - 18.4);
+            const edge = Math.hypot(nx * 0.91, ny * 1.04);
+            const islandMass = 1 - Math.max(0, (edge - (0.79 + (coastNoise - 0.5) * 0.22)) / 0.25);
 
-            const n1 = isoFbm(wx * 0.00012, wy * 0.00012);
-            const n2 = isoFbm(wx * 0.00035 + 11.4, wy * 0.00035 - 7.2);
-            let elevation = n1 * 0.75 + n2 * 0.25 - Math.pow(distFromCenter, 2.3) * 0.65 + 0.18;
+            const broad = isoFbm(wx * 0.000052 + 12.7, wy * 0.000052 - 33.1);
+            const detail = isoFbm(wx * 0.00019 - 8.2, wy * 0.00019 + 21.6);
+            const fine = isoFbm(wx * 0.00062 + 4.1, wy * 0.00062 - 9.3);
+            const ridged = (v) => 1 - Math.abs(v * 2 - 1);
 
-            const riverCurve = Math.sin(wy * 0.00018) * 5200 + Math.cos(wx * 0.00015) * 2800;
-            const distToRiver = Math.abs((wx - ISO_WORLD_WIDTH * 0.48) - riverCurve * 0.65);
-            if (distToRiver < 1100 && elevation > 0.22 && elevation < 0.72) {
-                elevation -= (1 - distToRiver / 1100) * 0.35;
-            }
+            // A sweeping, broken volcanic backbone crossing the continent.
+            const spineX = 0.49 + 0.17 * Math.sin(ny * 3.1) + 0.055 * Math.sin(ny * 8.4 + 0.8);
+            const spineDist = Math.abs(nx - spineX);
+            const spine = Math.exp(-(spineDist * spineDist) / 0.018);
+            const northRidge = Math.exp(-Math.pow((ny + 0.48 + 0.11 * Math.sin(nx * 5.2)) / 0.19, 2)) * 0.72;
+            const easternEscarpment = Math.exp(-Math.pow((nx - 0.69 + 0.08 * Math.sin(ny * 6.0)) / 0.105, 2)) * 0.58;
+            const mountainNoise = 0.42 + ridged(isoFbm(wx * 0.000105 + 90, wy * 0.000105 - 44)) * 0.58;
+            const mountains = (spine + northRidge + easternEscarpment) * mountainNoise;
 
-            const moisture = isoFbm(wx * 0.00015 + 42.1, wy * 0.00015 + 19.8) + ny * 0.18;
+            // Carved canyon system: a deep main gorge and branching tributaries.
+            const canyonCurve = ny - (0.22 * Math.sin(nx * 5.0 + 0.4) - 0.08 * Math.sin(nx * 12.0));
+            const canyon = Math.exp(-(canyonCurve * canyonCurve) / 0.0018);
+            const westBranch = Math.exp(-Math.pow((ny - (0.58 * nx + 0.12)) / 0.035, 2));
+            const eastBranch = Math.exp(-Math.pow((ny - (-0.46 * nx - 0.10)) / 0.028, 2));
+
+            // Flat-topped mesas and stepped basalt shelves, softened at their rims.
+            const mesaField = Math.max(0, Math.sin(nx * 9.0 + broad * 3.2) * Math.cos(ny * 7.5 - detail * 2.4));
+            const mesa = Math.pow(mesaField, 2.2) * (0.12 + 0.12 * ridged(detail));
+
+            // A deliberately calmer valley around the opening spawn area.
+            const starterBasin = Math.exp(-(((nx - 0.015) ** 2) / 0.075 + ((ny - 0.055) ** 2) / 0.055));
+            let elevation = 0.285 + (islandMass * 0.13) + (broad - 0.5) * 0.15 + (detail - 0.5) * 0.075;
+            elevation += mountains * (0.22 + ridged(detail) * 0.34);
+            elevation += mesa * islandMass;
+            elevation -= canyon * 0.205 + westBranch * 0.105 + eastBranch * 0.09;
+            elevation -= starterBasin * 0.045;
+            elevation += (fine - 0.5) * 0.026;
+            elevation = 0.18 + (elevation - 0.18) * Math.max(0, Math.min(1, islandMass));
+            elevation = Math.max(0.105, Math.min(1.16, elevation));
+
+            const moisture = Math.max(0, Math.min(1,
+                isoFbm(wx * 0.00011 + 42.1, wy * 0.00011 + 19.8) +
+                Math.max(0, canyon) * 0.20 + northRidge * 0.08 - Math.max(0, nx) * 0.08
+            ));
             return { elevation, moisture };
         }
 
@@ -4523,8 +4558,8 @@
                 out.y = isoWasmExports.world_to_iso_y(wx, wy, elevation);
                 return out;
             }
-            const gx = wx / ISO_GRID_STEP;
-            const gy = wy / ISO_GRID_STEP;
+            const gx = wx / 600;
+            const gy = wy / 600;
             const lift = elevation > 0.18 ? (elevation - 0.18) * ISO_ELEV_SCALE : 0;
             out.x = (gx - gy) * (ISO_TILE_W * 0.5);
             out.y = (gx + gy) * (ISO_TILE_H * 0.5) - lift;
@@ -4731,7 +4766,7 @@
 
             buildIsoPropSprites();
 
-            // 1. Precompute 71x71 vertex terrain heights & moisture
+            // 1. Precompute 181x181 world-height samples & moisture
             for (let r = 0; r < ISO_VERT_ROWS; r++) {
                 const wy = r * ISO_GRID_STEP;
                 for (let c = 0; c < ISO_VERT_COLS; c++) {
@@ -4743,7 +4778,7 @@
                 }
             }
 
-            // 2. Precompute 70x70 tile isometric coordinates, biomes, and extrusion heights
+            // 2. Precompute 180x180 terrain sample coordinates, biomes, and extrusion heights
             const halfW = ISO_TILE_W * 0.5;
             const halfH = ISO_TILE_H * 0.5;
             for (let row = 0; row < ISO_GRID_ROWS; row++) {
@@ -4769,8 +4804,8 @@
 
                     isoTileElev[tIdx] = elevation;
                     isoTileBiomeId[tIdx] = biome.id;
-                    isoTileIsoX[tIdx] = (col - row) * halfW;
-                    isoTileIsoY[tIdx] = (col + row) * halfH - lift;
+                    isoTileIsoX[tIdx] = ((col - row) * ISO_GRID_STEP / 600) * halfW;
+                    isoTileIsoY[tIdx] = ((col + row) * ISO_GRID_STEP / 600) * halfH - lift;
                     isoTileExtrude[tIdx] = elevation >= 0.20 ? Math.max(6, (elevation - 0.16) * 44) : 0;
                 }
             }
@@ -5371,14 +5406,14 @@ precision mediump float; in vec4 vColor; out vec4 outColor; void main(){ outColo
             const buffer=gl.createBuffer(), vertices=[];
             const push=(x,y,z,c)=>vertices.push(x,y,z,c[0],c[1],c[2],c[3]);
             const tri=(a,b,c,col)=>{push(a[0],a[1],a[2],col);push(b[0],b[1],b[2],col);push(c[0],c[1],c[2],col);};
-            const terrainZ=(elevation)=>Math.max(0,elevation-0.18)*(64*600/17);
+            const terrainZ=(elevation)=>Math.max(0,elevation-0.18)*(220*600/17);
             function resize(){const dpr=Math.min(1.75,window.devicePixelRatio||1),w=Math.max(1,Math.floor(innerWidth*dpr)),h=Math.max(1,Math.floor(innerHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);}
             function render(camX,camY,playerX,playerY){
                 resize();vertices.length=0;gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
                 gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
                 const dpr=Math.min(1.75,window.devicePixelRatio||1),w=canvas.width,h=canvas.height;
                 const centerC=Math.floor(playerX/ISO_GRID_STEP),centerR=Math.floor(playerY/ISO_GRID_STEP);
-                const cols=Math.ceil((w/dpr)/(ISO_TILE_W*.5))+5,rows=Math.ceil((h/dpr)/(ISO_TILE_H*.5))+5;
+                const cols=Math.ceil((w/dpr)/(ISO_TILE_W*.5*ISO_GRID_STEP/600))+7,rows=Math.ceil((h/dpr)/(ISO_TILE_H*.5*ISO_GRID_STEP/600))+7;
                 const c0=Math.max(0,centerC-cols),c1=Math.min(ISO_GRID_COLS-1,centerC+cols),r0=Math.max(0,centerR-rows),r1=Math.min(ISO_GRID_ROWS-1,centerR+rows);
                 const vertex=(wx,wy)=>{const t=getIsoTerrainData(wx,wy);return [wx,wy,terrainZ(t.elevation)];};
                 // Continuous heightfield: each cell uses its four independently sampled
@@ -5389,7 +5424,9 @@ precision mediump float; in vec4 vColor; out vec4 outColor; void main(){ outColo
                     const a=vertex(wx,wy),b=vertex(wx+ISO_GRID_STEP,wy),d=vertex(wx,wy+ISO_GRID_STEP),e=vertex(wx+ISO_GRID_STEP,wy+ISO_GRID_STEP);
                     const t=getIsoTerrainData(cx,cy),biome=getIsoBiome(t.elevation,t.moisture);let col=[.28,.55,.32,1];
                     if(biome===ISO_BIOMES.DEEP_OCEAN)col=[.07,.20,.34,1];else if(biome===ISO_BIOMES.SHALLOWS)col=[.12,.35,.52,1];else if(biome===ISO_BIOMES.COAST)col=[.69,.58,.36,1];else if(biome===ISO_BIOMES.SNOWCAP)col=[.78,.83,.84,1];else if(biome===ISO_BIOMES.CRAGS)col=[.38,.39,.40,1];else if(biome===ISO_BIOMES.DUNES)col=[.62,.48,.29,1];else if(biome===ISO_BIOMES.CANOPY)col=[.13,.34,.23,1];
-                    const shade=.78+Math.min(.22,Math.max(0,t.elevation)*.25);col=[col[0]*shade,col[1]*shade,col[2]*shade,1];
+                    const slope=Math.min(1,Math.hypot(a[2]-b[2],a[2]-d[2])/(ISO_GRID_STEP*.22));
+                    if(slope>.62 && biome!==ISO_BIOMES.DEEP_OCEAN && biome!==ISO_BIOMES.SHALLOWS)col=[.24,.25,.27,1];
+                    const shade=.72+Math.min(.28,Math.max(0,t.elevation)*.28)-slope*.16;col=[col[0]*shade,col[1]*shade,col[2]*shade,1];
                     tri(a,b,d,col);tri(b,e,d,col);
                 }
                 // Elliptical tunnel cross-sections are constructed in world coordinates.
