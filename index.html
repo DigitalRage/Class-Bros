@@ -4278,42 +4278,49 @@
         const ISO_WORLD_HEIGHT = 72000;
         // A genuinely carved, walkable cave system. The entrance is a hole in the
         // surface tile mesh; the ramp and tunnels occupy the same world coordinates.
-        const ISO_CAVE_ENTRANCE = Object.freeze({ x: ISO_WORLD_WIDTH * 0.5 + 1400, y: ISO_WORLD_HEIGHT * 0.5 + 2500, radius: 2200 });
+        // Hidden cliff-side fissure: deliberately not a giant open sinkhole.
+        // The entrance sits on the shadowed eastern escarpment; most of the cave
+        // network remains completely roofed by the surface terrain.
+        const ISO_CAVE_ENTRANCE = Object.freeze({ x: ISO_WORLD_WIDTH * 0.82, y: ISO_WORLD_HEIGHT * 0.405, radius: 520 });
+        // depth is measured in vertical strata. 0 = just below the fissure,
+        // 1 = upper caverns, 2 = deep fault galleries, 3 = abyssal undercroft.
         const ISO_CAVE_PATHS = Object.freeze([
-            { depth0: 0.02, depth1: 0.92, width: 560, pts: [
-                [ISO_CAVE_ENTRANCE.x, ISO_CAVE_ENTRANCE.y], [ISO_CAVE_ENTRANCE.x+1150, ISO_CAVE_ENTRANCE.y+850],
-                [ISO_CAVE_ENTRANCE.x+2250, ISO_CAVE_ENTRANCE.y+1900], [ISO_CAVE_ENTRANCE.x+2700, ISO_CAVE_ENTRANCE.y+3300],
-                [ISO_CAVE_ENTRANCE.x+1850, ISO_CAVE_ENTRANCE.y+4550], [ISO_CAVE_ENTRANCE.x+650, ISO_CAVE_ENTRANCE.y+5550],
-                [ISO_CAVE_ENTRANCE.x+1550, ISO_CAVE_ENTRANCE.y+6800], [ISO_CAVE_ENTRANCE.x+2900, ISO_CAVE_ENTRANCE.y+7900]
+            { depth0: 0.04, depth1: 0.92, width: 390, pts: [
+                [ISO_CAVE_ENTRANCE.x, ISO_CAVE_ENTRANCE.y], [ISO_CAVE_ENTRANCE.x-520, ISO_CAVE_ENTRANCE.y+720],
+                [ISO_CAVE_ENTRANCE.x-1450, ISO_CAVE_ENTRANCE.y+1180], [ISO_CAVE_ENTRANCE.x-2100, ISO_CAVE_ENTRANCE.y+2450],
+                [ISO_CAVE_ENTRANCE.x-1650, ISO_CAVE_ENTRANCE.y+3720], [ISO_CAVE_ENTRANCE.x-400, ISO_CAVE_ENTRANCE.y+4550],
+                [ISO_CAVE_ENTRANCE.x+1150, ISO_CAVE_ENTRANCE.y+5200], [ISO_CAVE_ENTRANCE.x+2250, ISO_CAVE_ENTRANCE.y+6500]
             ]},
-            { depth0: 0.58, depth1: 1.0, width: 470, pts: [
-                [ISO_CAVE_ENTRANCE.x+1850, ISO_CAVE_ENTRANCE.y+4550], [ISO_CAVE_ENTRANCE.x+3600, ISO_CAVE_ENTRANCE.y+4700],
-                [ISO_CAVE_ENTRANCE.x+4850, ISO_CAVE_ENTRANCE.y+5550], [ISO_CAVE_ENTRANCE.x+5200, ISO_CAVE_ENTRANCE.y+7100]
+            { depth0: 0.88, depth1: 1.92, width: 310, pts: [
+                [ISO_CAVE_ENTRANCE.x-1650, ISO_CAVE_ENTRANCE.y+3720], [ISO_CAVE_ENTRANCE.x-2900, ISO_CAVE_ENTRANCE.y+4380],
+                [ISO_CAVE_ENTRANCE.x-4200, ISO_CAVE_ENTRANCE.y+4100], [ISO_CAVE_ENTRANCE.x-5350, ISO_CAVE_ENTRANCE.y+5050],
+                [ISO_CAVE_ENTRANCE.x-6100, ISO_CAVE_ENTRANCE.y+6420]
             ]},
-            { depth0: 0.66, depth1: 0.96, width: 430, pts: [
-                [ISO_CAVE_ENTRANCE.x+650, ISO_CAVE_ENTRANCE.y+5550], [ISO_CAVE_ENTRANCE.x-800, ISO_CAVE_ENTRANCE.y+6500],
-                [ISO_CAVE_ENTRANCE.x-1650, ISO_CAVE_ENTRANCE.y+7900], [ISO_CAVE_ENTRANCE.x-900, ISO_CAVE_ENTRANCE.y+9100]
+            { depth0: 1.72, depth1: 2.72, width: 340, pts: [
+                [ISO_CAVE_ENTRANCE.x+1150, ISO_CAVE_ENTRANCE.y+5200], [ISO_CAVE_ENTRANCE.x+2600, ISO_CAVE_ENTRANCE.y+5650],
+                [ISO_CAVE_ENTRANCE.x+3900, ISO_CAVE_ENTRANCE.y+6900], [ISO_CAVE_ENTRANCE.x+5100, ISO_CAVE_ENTRANCE.y+8250],
+                [ISO_CAVE_ENTRANCE.x+6500, ISO_CAVE_ENTRANCE.y+8750]
             ]},
-            { depth0: 0.18, depth1: 0.55, width: 420, pts: [
-                [ISO_CAVE_ENTRANCE.x+1150, ISO_CAVE_ENTRANCE.y+850], [ISO_CAVE_ENTRANCE.x+250, ISO_CAVE_ENTRANCE.y],
-                [ISO_CAVE_ENTRANCE.x-900, ISO_CAVE_ENTRANCE.y-850], [ISO_CAVE_ENTRANCE.x-2300, ISO_CAVE_ENTRANCE.y-700]
+            { depth0: 1.0, depth1: 2.25, width: 280, pts: [
+                [ISO_CAVE_ENTRANCE.x-2900, ISO_CAVE_ENTRANCE.y+4380], [ISO_CAVE_ENTRANCE.x-3500, ISO_CAVE_ENTRANCE.y+5700],
+                [ISO_CAVE_ENTRANCE.x-2850, ISO_CAVE_ENTRANCE.y+7100], [ISO_CAVE_ENTRANCE.x-3650, ISO_CAVE_ENTRANCE.y+8350]
             ]},
-            { depth0: 0.23, depth1: 0.72, width: 440, pts: [
-                [ISO_CAVE_ENTRANCE.x+2250, ISO_CAVE_ENTRANCE.y+1900], [ISO_CAVE_ENTRANCE.x+3600, ISO_CAVE_ENTRANCE.y+2200],
-                [ISO_CAVE_ENTRANCE.x+4700, ISO_CAVE_ENTRANCE.y+3000]
+            { depth0: 2.15, depth1: 3.05, width: 360, pts: [
+                [ISO_CAVE_ENTRANCE.x+3900, ISO_CAVE_ENTRANCE.y+6900], [ISO_CAVE_ENTRANCE.x+3000, ISO_CAVE_ENTRANCE.y+8300],
+                [ISO_CAVE_ENTRANCE.x+3600, ISO_CAVE_ENTRANCE.y+9800], [ISO_CAVE_ENTRANCE.x+5100, ISO_CAVE_ENTRANCE.y+10800]
             ]},
-            { depth0: 0.67, depth1: 0.86, width: 430, pts: [
-                [ISO_CAVE_ENTRANCE.x+650, ISO_CAVE_ENTRANCE.y+5550], [ISO_CAVE_ENTRANCE.x-900, ISO_CAVE_ENTRANCE.y+5000],
-                [ISO_CAVE_ENTRANCE.x-2400, ISO_CAVE_ENTRANCE.y+5200], [ISO_CAVE_ENTRANCE.x-3500, ISO_CAVE_ENTRANCE.y+6400]
+            { depth0: 0.72, depth1: 1.55, width: 270, pts: [
+                [ISO_CAVE_ENTRANCE.x-520, ISO_CAVE_ENTRANCE.y+720], [ISO_CAVE_ENTRANCE.x+600, ISO_CAVE_ENTRANCE.y+1500],
+                [ISO_CAVE_ENTRANCE.x+1500, ISO_CAVE_ENTRANCE.y+2650], [ISO_CAVE_ENTRANCE.x+2750, ISO_CAVE_ENTRANCE.y+3150]
             ]}
         ]);
         const ISO_CAVE_ROOMS = Object.freeze([
-            {x:ISO_CAVE_ENTRANCE.x+2900,y:ISO_CAVE_ENTRANCE.y+7900,r:1080,depth:0.92},
-            {x:ISO_CAVE_ENTRANCE.x+5200,y:ISO_CAVE_ENTRANCE.y+7100,r:920,depth:1.0},
-            {x:ISO_CAVE_ENTRANCE.x-900,y:ISO_CAVE_ENTRANCE.y+9100,r:780,depth:0.96},
-            {x:ISO_CAVE_ENTRANCE.x-2300,y:ISO_CAVE_ENTRANCE.y-700,r:700,depth:0.55},
-            {x:ISO_CAVE_ENTRANCE.x+4700,y:ISO_CAVE_ENTRANCE.y+3000,r:760,depth:0.72},
-            {x:ISO_CAVE_ENTRANCE.x-3500,y:ISO_CAVE_ENTRANCE.y+6400,r:740,depth:0.86}
+            {x:ISO_CAVE_ENTRANCE.x+2250,y:ISO_CAVE_ENTRANCE.y+6500,r:900,depth:0.98},
+            {x:ISO_CAVE_ENTRANCE.x-6100,y:ISO_CAVE_ENTRANCE.y+6420,r:760,depth:1.98},
+            {x:ISO_CAVE_ENTRANCE.x+6500,y:ISO_CAVE_ENTRANCE.y+8750,r:1100,depth:2.82},
+            {x:ISO_CAVE_ENTRANCE.x-3650,y:ISO_CAVE_ENTRANCE.y+8350,r:680,depth:2.30},
+            {x:ISO_CAVE_ENTRANCE.x+2750,y:ISO_CAVE_ENTRANCE.y+3150,r:620,depth:1.48},
+            {x:ISO_CAVE_ENTRANCE.x+5100,y:ISO_CAVE_ENTRANCE.y+10800,r:1250,depth:3.08}
         ]);
         function isoCaveSample(wx, wy) {
             const dx0=wx-ISO_CAVE_ENTRANCE.x, dy0=wy-ISO_CAVE_ENTRANCE.y;
@@ -4334,7 +4341,7 @@
             for(const room of ISO_CAVE_ROOMS){const d=Math.hypot(wx-room.x,wy-room.y);if(d<room.r&&d<best.distance)best={inside:true,depth:room.depth,distance:d,path:0};}
             return best;
         }
-        function isoProjectedPoint(wx,wy,elevation,out={x:0,y:0}) { const cave=isoCaveSample(wx,wy);worldToIso(wx,wy,elevation,out);if(cave.inside)out.y+=cave.depth*190;return out; }
+        function isoProjectedPoint(wx,wy,elevation,out={x:0,y:0}) { const cave=isoCaveSample(wx,wy);worldToIso(wx,wy,elevation,out);if(cave.inside)out.y+=cave.depth*310;return out; }
         const ISO_GRID_STEP = 400;
         const ISO_GRID_COLS = 180;
         const ISO_GRID_ROWS = 180;
@@ -4465,52 +4472,38 @@
         // and deep winding canyons. Grid cells are only mesh sampling points; they
         // no longer define the shape or layout of the world.
         function computeRawIsoTerrain(wx, wy) {
-            const nx = (wx / ISO_WORLD_WIDTH) * 2 - 1;
-            const ny = (wy / ISO_WORLD_HEIGHT) * 2 - 1;
-            const coastNoise = isoFbm(wx * 0.000035 + 71.2, wy * 0.000035 - 18.4);
-            const edge = Math.hypot(nx * 0.91, ny * 1.04);
-            const islandMass = 1 - Math.max(0, (edge - (0.79 + (coastNoise - 0.5) * 0.22)) / 0.25);
-
-            const broad = isoFbm(wx * 0.000052 + 12.7, wy * 0.000052 - 33.1);
-            const detail = isoFbm(wx * 0.00019 - 8.2, wy * 0.00019 + 21.6);
-            const fine = isoFbm(wx * 0.00062 + 4.1, wy * 0.00062 - 9.3);
-            const ridged = (v) => 1 - Math.abs(v * 2 - 1);
-
-            // A sweeping, broken volcanic backbone crossing the continent.
-            const spineX = 0.49 + 0.17 * Math.sin(ny * 3.1) + 0.055 * Math.sin(ny * 8.4 + 0.8);
-            const spineDist = Math.abs(nx - spineX);
-            const spine = Math.exp(-(spineDist * spineDist) / 0.018);
-            const northRidge = Math.exp(-Math.pow((ny + 0.48 + 0.11 * Math.sin(nx * 5.2)) / 0.19, 2)) * 0.72;
-            const easternEscarpment = Math.exp(-Math.pow((nx - 0.69 + 0.08 * Math.sin(ny * 6.0)) / 0.105, 2)) * 0.58;
-            const mountainNoise = 0.42 + ridged(isoFbm(wx * 0.000105 + 90, wy * 0.000105 - 44)) * 0.58;
-            const mountains = (spine + northRidge + easternEscarpment) * mountainNoise;
-
-            // Carved canyon system: a deep main gorge and branching tributaries.
-            const canyonCurve = ny - (0.22 * Math.sin(nx * 5.0 + 0.4) - 0.08 * Math.sin(nx * 12.0));
-            const canyon = Math.exp(-(canyonCurve * canyonCurve) / 0.0018);
-            const westBranch = Math.exp(-Math.pow((ny - (0.58 * nx + 0.12)) / 0.035, 2));
-            const eastBranch = Math.exp(-Math.pow((ny - (-0.46 * nx - 0.10)) / 0.028, 2));
-
-            // Flat-topped mesas and stepped basalt shelves, softened at their rims.
-            const mesaField = Math.max(0, Math.sin(nx * 9.0 + broad * 3.2) * Math.cos(ny * 7.5 - detail * 2.4));
-            const mesa = Math.pow(mesaField, 2.2) * (0.12 + 0.12 * ridged(detail));
-
-            // A deliberately calmer valley around the opening spawn area.
-            const starterBasin = Math.exp(-(((nx - 0.015) ** 2) / 0.075 + ((ny - 0.055) ** 2) / 0.055));
-            let elevation = 0.285 + (islandMass * 0.13) + (broad - 0.5) * 0.15 + (detail - 0.5) * 0.075;
-            elevation += mountains * (0.22 + ridged(detail) * 0.34);
-            elevation += mesa * islandMass;
-            elevation -= canyon * 0.205 + westBranch * 0.105 + eastBranch * 0.09;
-            elevation -= starterBasin * 0.045;
-            elevation += (fine - 0.5) * 0.026;
-            elevation = 0.18 + (elevation - 0.18) * Math.max(0, Math.min(1, islandMass));
-            elevation = Math.max(0.105, Math.min(1.16, elevation));
-
-            const moisture = Math.max(0, Math.min(1,
-                isoFbm(wx * 0.00011 + 42.1, wy * 0.00011 + 19.8) +
-                Math.max(0, canyon) * 0.20 + northRidge * 0.08 - Math.max(0, nx) * 0.08
-            ));
-            return { elevation, moisture };
+            const nx=wx/ISO_WORLD_WIDTH*2-1, ny=wy/ISO_WORLD_HEIGHT*2-1;
+            const macro=isoFbm(wx*.000026+81,wy*.000026-17);
+            const mid=isoFbm(wx*.000095-31,wy*.000095+63);
+            const fine=isoFbm(wx*.00034+17,wy*.00034+29);
+            const micro=isoFbm(wx*.0011-8,wy*.0011+91);
+            const edge=Math.max(Math.abs(nx)*.91,Math.abs(ny)*1.03);
+            const coast=1-Math.max(0,(edge-(.89+(macro-.5)*.19))/.20);
+            // Folded continental plateaus and a broken, oblique mountain chain.
+            const fold=ny-(.31*Math.sin(nx*3.6)+.10*Math.sin(nx*10.7+macro*4));
+            const spine=Math.exp(-(fold*fold)/.026);
+            const crossRidge=Math.exp(-Math.pow((nx+.48+.13*Math.sin(ny*4.1))/.17,2));
+            const escarpment=Math.exp(-Math.pow((nx-.64+.055*Math.sin(ny*8.2))/.075,2));
+            const ridgeNoise=.45+.55*(1-Math.abs(isoFbm(wx*.00013+13,wy*.00013-7)*2-1));
+            const peaks=(spine*.9+crossRidge*.7+escarpment*.85)*ridgeNoise;
+            // Multiple branching fault valleys, not a single decorative river stripe.
+            const faultA=ny-(.52*Math.sin(nx*4.4)+.08*Math.sin(nx*13));
+            const faultB=nx-(-.22+.18*Math.sin(ny*5.7));
+            const gorge=Math.exp(-faultA*faultA/.0014);
+            const splitGorge=Math.exp(-faultB*faultB/.0019);
+            const tributary=Math.exp(-Math.pow((ny-(.62*nx-.19))/.025,2));
+            // Broad mesas with noisy, eroded shoulders; no repeated square plateau edges.
+            const mesa= Math.pow(Math.max(0,Math.sin(nx*8.3+macro*3)*Math.cos(ny*7.1-mid*3)),2.4);
+            const basin=Math.exp(-(((nx+.03)**2)/.09+((ny-.02)**2)/.075));
+            let elevation=.30+(macro-.48)*.24+(mid-.5)*.13+(fine-.5)*.045;
+            elevation+=peaks*(.28+.30*(1-Math.abs(mid*2-1)));
+            elevation+=mesa*.14*coast;
+            elevation-=gorge*.24+splitGorge*.18+tributary*.105+basin*.035;
+            elevation+=(micro-.5)*.025;
+            elevation=.145+(elevation-.145)*Math.max(0,Math.min(1,coast));
+            elevation=Math.max(.10,Math.min(1.24,elevation));
+            const moisture=Math.max(0,Math.min(1,isoFbm(wx*.00010+42,wy*.00010+19)+Math.max(0,gorge)*.22+crossRidge*.08));
+            return {elevation,moisture};
         }
 
         const _isoTerrainOut = { elevation: 0.32, moisture: 0.5 };
@@ -4717,7 +4710,7 @@
                     const py = isoTileIsoY[tIdx];
                     const wx = (c + 0.5) * ISO_GRID_STEP, wy = (r + 0.5) * ISO_GRID_STEP;
                     const caveCut = isoCaveSample(wx,wy);
-                    if (Math.hypot(wx-ISO_CAVE_ENTRANCE.x, wy-ISO_CAVE_ENTRANCE.y) < ISO_CAVE_ENTRANCE.radius * 1.03 || (caveCut.inside && caveCut.depth > 0.055)) continue; // physically absent ground: open shaft and exposed tunnel cutaway
+                    if (Math.hypot(wx-ISO_CAVE_ENTRANCE.x, wy-ISO_CAVE_ENTRANCE.y) < ISO_CAVE_ENTRANCE.radius * 0.92) continue; // a narrow, concealed cliff fissure; the rest of the labyrinth stays roofed
                     const biome = ISO_BIOME_LIST[isoTileBiomeId[tIdx]];
                     const depthExtrude = isoTileExtrude[tIdx];
 
@@ -4901,19 +4894,18 @@
 
         function findWalkableIsoSpawn(baseX, baseY) {
             initializeIsometricWorld();
-            // Keep the starting point beside the physical sinkhole so the descent is discoverable.
-            // If the terrain sample at the opening is steep, the carved aperture itself is walkable.
-            for (let r = 0; r < ISO_CAVE_ENTRANCE.radius * 0.82; r += 220) {
-                for (let a = 0; a < Math.PI * 2; a += 0.35) {
-                    const tx = Math.max(2400, Math.min(ISO_WORLD_WIDTH - 2400, baseX + Math.cos(a) * r));
-                    const ty = Math.max(2400, Math.min(ISO_WORLD_HEIGHT - 2400, baseY + Math.sin(a) * r));
-                    if (Math.hypot(tx-ISO_CAVE_ENTRANCE.x,ty-ISO_CAVE_ENTRANCE.y) > ISO_CAVE_ENTRANCE.radius * 0.9) continue;
-                    const { elevation, moisture } = getIsoTerrainData(tx, ty);
-                    const b = getIsoBiome(elevation, moisture);
-                    if (b.walkable && elevation >= 0.31) return { x: tx, y: ty };
+            // Start in a broad, naturally rolling valley. The cave is a distant discovery,
+            // hidden in the shadow of a broken escarpment rather than centered on the map.
+            for (let ring = 0; ring < 18; ring++) {
+                const radius = ring * 260;
+                for (let a = 0; a < Math.PI * 2; a += 0.22) {
+                    const tx = Math.max(2400, Math.min(ISO_WORLD_WIDTH-2400, baseX+Math.cos(a)*radius));
+                    const ty = Math.max(2400, Math.min(ISO_WORLD_HEIGHT-2400, baseY+Math.sin(a)*radius));
+                    const sample=getIsoTerrainData(tx,ty), biome=getIsoBiome(sample.elevation,sample.moisture);
+                    if (biome.walkable && sample.elevation>=.29 && sample.elevation<=.58) return {x:tx,y:ty};
                 }
             }
-            return { x: ISO_CAVE_ENTRANCE.x, y: ISO_CAVE_ENTRANCE.y };
+            return {x:baseX,y:baseY};
         }
 
         function stepIsometricRunner(r, dt, isBot = false) {
@@ -5049,7 +5041,7 @@
                 }
             }
 
-            if (!isBot && r === localRunner) { const cave=isoCaveSample(r.x,r.y); const nextLayer=cave.inside && cave.depth>0.12 ? -1 : 0; if (isoRpg.layer!==nextLayer) { isoRpg.layer=nextLayer; saveIsoRpg(true); isoRpgSay(nextLayer===-1?'You descend beneath the surface. The air grows cold.':'You emerge into daylight.'); } r.isoCaveDepth=cave.inside?cave.depth:0; }
+            if (!isBot && r === localRunner) { const cave=isoCaveSample(r.x,r.y); const nextLayer=cave.inside && cave.depth>0.12 ? -1 : 0; const stratum=cave.inside?Math.max(0,Math.min(3,Math.floor(cave.depth+0.12))):0; if (isoRpg.layer!==nextLayer) { isoRpg.layer=nextLayer; saveIsoRpg(true); isoRpgSay(nextLayer===-1?'You descend beneath the surface. The air grows cold.':'You emerge into daylight.'); } r.isoCaveDepth=cave.inside?cave.depth:0; r.isoCaveStratum=stratum; }
 
             const moveSpdSq = r.vx * r.vx + r.vy * r.vy;
             if (moveSpdSq > 625 && r.grounded) {
@@ -5388,16 +5380,22 @@
             if (!gl) return null;
             const webgl2 = !!(typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
             const vs = webgl2 ? `#version 300 es
-                in vec3 aPos; in vec4 aColor; uniform vec2 uViewport; uniform vec2 uCamera; out vec4 vColor;
+                in vec3 aPos; in vec4 aColor; uniform vec2 uViewport; uniform vec2 uCamera; out vec4 vColor; out vec3 vWorld;
                 void main(){ float sx=(aPos.x-aPos.y)*(34.0/600.0)-uCamera.x; float sy=(aPos.x+aPos.y-aPos.z)*(17.0/600.0)-uCamera.y;
                     vec2 p=vec2(sx/uViewport.x*2.0-1.0,1.0-sy/uViewport.y*2.0); float depth=clamp(0.5+(aPos.x+aPos.y+aPos.z)*0.000004,0.0,1.0);
-                    gl_Position=vec4(p,depth*2.0-1.0,1.0); vColor=aColor; }` : `
-                attribute vec3 aPos; attribute vec4 aColor; uniform vec2 uViewport; uniform vec2 uCamera; varying vec4 vColor;
+                    gl_Position=vec4(p,depth*2.0-1.0,1.0); vColor=aColor; vWorld=aPos; }` : `
+                attribute vec3 aPos; attribute vec4 aColor; uniform vec2 uViewport; uniform vec2 uCamera; varying vec4 vColor; varying vec3 vWorld;
                 void main(){ float sx=(aPos.x-aPos.y)*(34.0/600.0)-uCamera.x; float sy=(aPos.x+aPos.y-aPos.z)*(17.0/600.0)-uCamera.y;
                     vec2 p=vec2(sx/uViewport.x*2.0-1.0,1.0-sy/uViewport.y*2.0); float depth=clamp(0.5+(aPos.x+aPos.y+aPos.z)*0.000004,0.0,1.0);
-                    gl_Position=vec4(p,depth*2.0-1.0,1.0); vColor=aColor; }`;
+                    gl_Position=vec4(p,depth*2.0-1.0,1.0); vColor=aColor; vWorld=aPos; }`;
             const fs = webgl2 ? `#version 300 es
-precision mediump float; in vec4 vColor; out vec4 outColor; void main(){ outColor=vColor; }` : `precision mediump float; varying vec4 vColor; void main(){ gl_FragColor=vColor; }`;
+precision mediump float; in vec4 vColor; in vec3 vWorld; out vec4 outColor;
+float hash(vec3 p){p=fract(p*.3183099+vec3(.1,.17,.13));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float noise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void main(){float broad=noise3(vWorld*.0018);float grain=noise3(vWorld*.018);float fleck=noise3(vWorld*.075);float striation=noise3(vec3(vWorld.xy*.004,vWorld.z*.001));float material=.78+broad*.18+grain*.14+fleck*.09+striation*.08;outColor=vec4(vColor.rgb*material,vColor.a);}` : `precision mediump float; varying vec4 vColor; varying vec3 vWorld;
+float hash(vec3 p){p=fract(p*.3183099+vec3(.1,.17,.13));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float noise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void main(){float broad=noise3(vWorld*.0018);float grain=noise3(vWorld*.018);float fleck=noise3(vWorld*.075);float striation=noise3(vec3(vWorld.xy*.004,vWorld.z*.001));float material=.78+broad*.18+grain*.14+fleck*.09+striation*.08;gl_FragColor=vec4(vColor.rgb*material,vColor.a);}`;
             const compile=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh;};
             const program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,vs));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);
             if(!gl.getProgramParameter(program,gl.LINK_STATUS)) return null;
@@ -5406,27 +5404,28 @@ precision mediump float; in vec4 vColor; out vec4 outColor; void main(){ outColo
             const buffer=gl.createBuffer(), vertices=[];
             const push=(x,y,z,c)=>vertices.push(x,y,z,c[0],c[1],c[2],c[3]);
             const tri=(a,b,c,col)=>{push(a[0],a[1],a[2],col);push(b[0],b[1],b[2],col);push(c[0],c[1],c[2],col);};
-            const terrainZ=(elevation)=>Math.max(0,elevation-0.18)*(220*600/17);
+            const terrainZ=(elevation)=>(elevation-0.18)*(420*600/17);
             function resize(){const dpr=Math.min(1.75,window.devicePixelRatio||1),w=Math.max(1,Math.floor(innerWidth*dpr)),h=Math.max(1,Math.floor(innerHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);}
             function render(camX,camY,playerX,playerY){
                 resize();vertices.length=0;gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
                 gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
                 const dpr=Math.min(1.75,window.devicePixelRatio||1),w=canvas.width,h=canvas.height;
-                const centerC=Math.floor(playerX/ISO_GRID_STEP),centerR=Math.floor(playerY/ISO_GRID_STEP);
-                const cols=Math.ceil((w/dpr)/(ISO_TILE_W*.5*ISO_GRID_STEP/600))+7,rows=Math.ceil((h/dpr)/(ISO_TILE_H*.5*ISO_GRID_STEP/600))+7;
-                const c0=Math.max(0,centerC-cols),c1=Math.min(ISO_GRID_COLS-1,centerC+cols),r0=Math.max(0,centerR-rows),r1=Math.min(ISO_GRID_ROWS-1,centerR+rows);
-                const vertex=(wx,wy)=>{const t=getIsoTerrainData(wx,wy);return [wx,wy,terrainZ(t.elevation)];};
-                // Continuous heightfield: each cell uses its four independently sampled
-                // corner elevations, so slopes do not collapse to flat tile centers.
+                const meshStep=180;
+                const spanX=Math.min(15000,Math.max(7000,(w/dpr)/(ISO_TILE_W*.5/600)*.36)),spanY=Math.min(15000,Math.max(7000,(h/dpr)/(ISO_TILE_H*.5/600)*.36));
+                const minX=Math.max(0,playerX-spanX),maxX=Math.min(ISO_WORLD_WIDTH,playerX+spanX),minY=Math.max(0,playerY-spanY),maxY=Math.min(ISO_WORLD_HEIGHT,playerY+spanY);
+                const c0=Math.floor(minX/meshStep),c1=Math.ceil(maxX/meshStep),r0=Math.floor(minY/meshStep),r1=Math.ceil(maxY/meshStep);
+                const vertex=(wx,wy)=>{const t=computeRawIsoTerrain(wx,wy);return [wx,wy,terrainZ(t.elevation)];};
+                // Continuous high-resolution procedural surface. Triangles are GPU tessellation only;
+                // there are no visible tile borders, flat tile tops, or old map cells.
                 for(let r=r0;r<r1;r++)for(let c=c0;c<c1;c++){
-                    const wx=c*ISO_GRID_STEP,wy=r*ISO_GRID_STEP,cx=wx+ISO_GRID_STEP*.5,cy=wy+ISO_GRID_STEP*.5;
-                    if(Math.abs(cx-ISO_CAVE_ENTRANCE.x)<10500 && Math.abs(cy-ISO_CAVE_ENTRANCE.y)<10500 && isoCaveSample(cx,cy).inside)continue;
-                    const a=vertex(wx,wy),b=vertex(wx+ISO_GRID_STEP,wy),d=vertex(wx,wy+ISO_GRID_STEP),e=vertex(wx+ISO_GRID_STEP,wy+ISO_GRID_STEP);
-                    const t=getIsoTerrainData(cx,cy),biome=getIsoBiome(t.elevation,t.moisture);let col=[.28,.55,.32,1];
+                    const wx=c*meshStep,wy=r*meshStep,cx=wx+meshStep*.5,cy=wy+meshStep*.5;
+                    if(Math.hypot(cx-ISO_CAVE_ENTRANCE.x,cy-ISO_CAVE_ENTRANCE.y)<ISO_CAVE_ENTRANCE.radius*0.92)continue;
+                    const a=vertex(wx,wy),b=vertex(wx+meshStep,wy),d=vertex(wx,wy+meshStep),e=vertex(wx+meshStep,wy+meshStep);
+                    const t=computeRawIsoTerrain(cx,cy),biome=getIsoBiome(t.elevation,t.moisture);let col=[.28,.55,.32,1];
                     if(biome===ISO_BIOMES.DEEP_OCEAN)col=[.07,.20,.34,1];else if(biome===ISO_BIOMES.SHALLOWS)col=[.12,.35,.52,1];else if(biome===ISO_BIOMES.COAST)col=[.69,.58,.36,1];else if(biome===ISO_BIOMES.SNOWCAP)col=[.78,.83,.84,1];else if(biome===ISO_BIOMES.CRAGS)col=[.38,.39,.40,1];else if(biome===ISO_BIOMES.DUNES)col=[.62,.48,.29,1];else if(biome===ISO_BIOMES.CANOPY)col=[.13,.34,.23,1];
-                    const slope=Math.min(1,Math.hypot(a[2]-b[2],a[2]-d[2])/(ISO_GRID_STEP*.22));
+                    const slope=Math.min(1,Math.hypot(a[2]-b[2],a[2]-d[2])/(meshStep*.22));
                     if(slope>.62 && biome!==ISO_BIOMES.DEEP_OCEAN && biome!==ISO_BIOMES.SHALLOWS)col=[.24,.25,.27,1];
-                    const shade=.72+Math.min(.28,Math.max(0,t.elevation)*.28)-slope*.16;col=[col[0]*shade,col[1]*shade,col[2]*shade,1];
+                    const grain=isoFbm(cx*.0017+13,cy*.0017-29);const strata=0.94+grain*.15+(isoFbm(cx*.00055,cy*.00055)-.5)*.16;const shade=.72+Math.min(.28,Math.max(0,t.elevation)*.28)-slope*.16;col=[col[0]*shade*strata,col[1]*shade*strata,col[2]*shade*strata,1];
                     tri(a,b,d,col);tri(b,e,d,col);
                 }
                 // Elliptical tunnel cross-sections are constructed in world coordinates.
@@ -5434,7 +5433,7 @@ precision mediump float; in vec4 vColor; out vec4 outColor; void main(){ outColo
                 // floor are continuous mesh surfaces rather than screen-space strokes.
                 const tunnel=(path)=>{
                     const pts=path.pts;let total=0,lens=[];for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);lens.push(l);total+=l;}
-                    let walked=0;const rings=[],ringCount=14,step=Math.max(220,Math.min(420,path.width*.72));
+                    let walked=0;const rings=[],ringCount=24,step=Math.max(150,Math.min(260,path.width*.52));
                     for(let i=1;i<pts.length;i++){
                         const a=pts[i-1],b=pts[i],len=lens[i-1],n=Math.max(2,Math.ceil(len/step));
                         for(let k=0;k<n;k++){
@@ -5442,14 +5441,14 @@ precision mediump float; in vec4 vColor; out vec4 outColor; void main(){ outColo
                             const depth=path.depth0+(path.depth1-path.depth0)*((walked+len*t)/total);
                             const dx=(b[0]-a[0])/len,dy=(b[1]-a[1])/len,nx=-dy,ny=dx;
                             const surface=terrainZ(getIsoTerrainData(wx,wy).elevation),radius=path.width*.92,vertical=path.width*.72;
-                            const centerZ=surface-depth*(190*600/17)-vertical*.12,ring=[];
+                            const centerZ=surface-depth*(310*600/17)-vertical*.12,ring=[];
                             for(let j=0;j<ringCount;j++){const th=j/ringCount*Math.PI*2;ring.push([wx+nx*Math.cos(th)*radius,wy+ny*Math.cos(th)*radius,centerZ+Math.sin(th)*vertical]);}
                             rings.push(ring);
                         }
                         walked+=len;
                     }
                     const last=pts[pts.length-1],prev=pts[pts.length-2],dx=(last[0]-prev[0])/Math.hypot(last[0]-prev[0],last[1]-prev[1]),dy=(last[1]-prev[1])/Math.hypot(last[0]-prev[0],last[1]-prev[1]);
-                    const depth=path.depth1,surface=terrainZ(getIsoTerrainData(last[0],last[1]).elevation),radius=path.width*.92,vertical=path.width*.72,centerZ=surface-depth*(190*600/17)-vertical*.12,ring=[];
+                    const depth=path.depth1,surface=terrainZ(getIsoTerrainData(last[0],last[1]).elevation),radius=path.width*.92,vertical=path.width*.72,centerZ=surface-depth*(310*600/17)-vertical*.12,ring=[];
                     for(let j=0;j<ringCount;j++){const th=j/ringCount*Math.PI*2;ring.push([last[0]-dy*Math.cos(th)*radius,last[1]+dx*Math.cos(th)*radius,centerZ+Math.sin(th)*vertical]);}rings.push(ring);
                     const rock=[.18,.21,.25,1],floor=[.31,.28,.22,1],roof=[.10,.13,.17,1];
                     for(let i=1;i<rings.length;i++)for(let j=0;j<ringCount;j++){
@@ -5463,7 +5462,7 @@ precision mediump float; in vec4 vColor; out vec4 outColor; void main(){ outColo
                 // widening the authored junctions into walkable dungeon rooms.
                 for(const room of ISO_CAVE_ROOMS){
                     const surface=terrainZ(getIsoTerrainData(room.x,room.y).elevation);
-                    const floorZ=surface-room.depth*(190*600/17)-room.r*.55;
+                    const floorZ=surface-room.depth*(310*600/17)-room.r*.55;
                     const wallTop=floorZ+room.r*1.05,segments=24,outer=room.r*.92;
                     const center=[room.x,room.y,floorZ],floorColor=[.27,.25,.21,1],wallColor=[.16,.19,.23,1];
                     for(let j=0;j<segments;j++){
