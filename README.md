@@ -21,7 +21,7 @@ Open **Settings** to rebind controls. Bindings are saved on this device. Touch c
 
 - WASD / Arrow keys: move; Space: jump
 - Z: weapon attack; C: heavy attack; X: character technique
-- F: use a nearby layer gate or collect nearby loot
+- F: collect nearby loot / interact with objects (underground descent is physical)
 - I: inventory; J: quests; K: skill tree
 - Use the **Mode** panel to choose Campaign, Co-op Expedition, Rift Survival, or Wayfarer Training. Use **Class** to select a character path.
 - RPG character, inventory, experience, Level Orbs, unlocked weapons, and skill branches save in the browser's local storage on that device.
@@ -44,7 +44,7 @@ Tracks are read from `assets/music/`. The game attempts to discover MP3s from a 
 - Isometric RPG has four expedition styles: **Campaign**, **Co-op Expedition**, **Rift Survival**, and **Wayfarer Training**. Its character paths are Vanguard, Ranger, Arcanist, Warden, and Duelist, each with a unique technique.
 - Equip six weapon families as they are discovered: sword, greatsword, daggers, bow, staff, and spear. Isometric combat uses **Z** for a weapon attack, **C** for a heavy attack, and **X** for the character technique; legacy Smash attacks are disabled in this mode.
 - Defeated enemies grant experience and monster materials. Level-ups award spendable **Level Orbs**. The Might, Vitality, Mastery, and Fortune skill branches are sequential; refunding any unlocked node also refunds every downstream node in that same branch.
-- **Inventory / quests / skill tree** are available from the isometric HUD or with **I / J / K**. **F** interacts with portals and collects nearby loot. A violet gate enters the Hollow Below, and a cyan gate reaches the Aether Reach. Each layer has its own enemies and bosses; player sprites are drawn above the layer geometry to preserve visibility.
+- **Inventory / quests / skill tree** are available from the isometric HUD or with **I / J / K**. **F** collects nearby loot and interacts with nearby objects. The Hollow Below is a physically excavated cave network: the overworld tile mesh is removed at a large sinkhole and along several narrow branching passages. Walk down the sloped spiral ramp to descend; no cave portal or layer teleport is used. The tunnels have exposed rock walls, ribbed supports, torch sconces, side chambers, patrol enemies, and a deep Warden boss chamber. Your vertical depth is derived from your position in the carved tunnel network, so you can walk back up to daylight. The separate Aether Reach remains a distinct optional layer.
 - Co-op expedition uses the existing room-based player synchronization and relays weapon attack events between clients. This is an early browser prototype: enemy state and loot are locally simulated rather than backed by a server-authoritative shared world, so it is not yet a production MMO persistence system.
 - The isometric renderer precomputes terrain, biome colors, extruded cliffs, and offscreen prop sprites with spatial-chunk culling and pre-baked sectors. The Rust/WASM kernel remains an optional acceleration layer; the JavaScript fallback keeps the game playable on stock browsers and static hosting.
 
@@ -62,3 +62,9 @@ The repository includes `.github/workflows/deploy-pages.yml`. Push to `main` or 
 In repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**. The game does not need a separate `.wasm` request: the compiled kernel is embedded in the HTML, avoiding `.wasm` MIME-type and relative-path problems on static hosting. Browsers without WebAssembly support, or browsers where instantiation fails, continue using the JavaScript terrain fallback.
 
 To build locally, install Rust and the `wasm32-unknown-unknown` target, then run `bash rust-iso-engine/build_wasm.sh` from the repository root. The build script checks the generated module and its exports before embedding it.
+
+## Physical cave and HUD revision
+
+The Isometric mode now has a carved sinkhole at the spawn-side plateau, with the surface terrain mesh omitted over the opening and over a multi-branch cave cutaway. The player walks down a sloped, winding ramp into narrow passages and several chambers; depth is computed from world position and changes the player/camera projection continuously. Cave collision keeps the player and cave patrols inside the tunnel network, and the player can retrace the route to the surface. The old Hollow Below portal/tint transition has been removed.
+
+Cave enemies use patrol anchors, aggro/leash ranges, approach behavior, visible attack windups, and committed strikes instead of continuously homing onto the player. The Isometric HUD is a compact top-left status/navigation strip so it no longer occupies the right side of the map; full panels open as a centered overlay. The classic and Adventure HUDs share the updated glass-style skin.
