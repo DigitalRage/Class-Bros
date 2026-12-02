@@ -706,6 +706,22 @@
     z-index: 2;
 }
 
+
+
+        /* Multiplayer chat: compact Windows-style message toasts */
+        #chat-toast-stack{position:fixed;right:18px;bottom:18px;z-index:100020;width:min(340px,calc(100vw - 28px));display:flex;flex-direction:column;gap:8px;pointer-events:none}
+        .chat-toast{background:rgba(15,23,42,.94);color:#f8fafc;border:1px solid rgba(148,163,184,.32);border-left:3px solid #38bdf8;border-radius:10px;padding:10px 12px;box-shadow:0 12px 32px rgba(2,6,23,.28);backdrop-filter:blur(14px);animation:chatToastIn .22s ease-out both;pointer-events:auto}
+        .chat-toast.leaving{animation:chatToastOut .35s ease-in both}
+        @keyframes chatToastIn{from{opacity:0;transform:translateX(24px) scale(.97)}to{opacity:1;transform:translateX(0) scale(1)}}
+        @keyframes chatToastOut{to{opacity:0;transform:translateX(24px) scale(.97)}}
+        #game-chat-panel{position:fixed;right:18px;bottom:76px;z-index:100015;width:min(360px,calc(100vw - 28px));height:min(440px,68vh);display:none;flex-direction:column;background:rgba(15,23,42,.97);color:#e2e8f0;border:1px solid #475569;border-radius:14px;box-shadow:0 18px 48px rgba(2,6,23,.42);overflow:hidden;backdrop-filter:blur(16px)}
+        #game-chat-panel.open{display:flex;animation:hackerBoot .16s ease-out}
+        #game-chat-messages{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:7px;font-size:12px}
+        .game-chat-message{padding:7px 9px;background:rgba(51,65,85,.55);border-radius:8px;overflow-wrap:anywhere}
+        .game-chat-message .chat-author{font-weight:900;color:#7dd3fc;margin-right:6px}
+        #game-chat-input{min-width:0;flex:1;background:#1e293b;color:white;border:1px solid #475569;border-radius:8px;padding:8px;font:12px inherit;outline:none}
+        #game-chat-send{background:#0284c7;color:white;border-radius:8px;padding:0 12px;font-size:11px;font-weight:900}
+
     </style>
 </head>
 <body class="min-h-screen bg-white text-canvas-text select-none">
@@ -769,6 +785,7 @@
                     <option value="adventure">Adventure</option>
                     <option value="isometric">Isometric</option>
                 </select>
+                <button id="open-game-chat-btn" type="button" title="Open multiplayer chat" class="px-2 py-0.5 rounded-full bg-sky-700 hover:bg-sky-800 text-[11px] font-bold text-white transition cursor-pointer">💬 Chat</button>
                 <button id="toggle-map-btn" title="Switch Arena Map: Canvas LMS, myUVU Portal, or Training Stage (Host Controlled)" class="px-2 py-0.5 rounded-full bg-white hover:bg-[#e8e8e8] border border-[#c7cdd1] text-[11px] font-bold text-canvas-text transition cursor-pointer">
                     👑 Map: Canvas LMS
                 </button>
@@ -873,6 +890,19 @@
             <button id="create-room-btn" class="px-3 py-1.5 rounded bg-[#1c5c43] hover:bg-[#123e2d] text-white font-bold transition cursor-pointer">Create / Join</button>
         </div>
     </div>
+
+    <section id="game-chat-panel" aria-label="Multiplayer chat">
+        <header class="flex items-center justify-between px-3 py-2 border-b border-slate-700">
+            <div><div class="text-xs font-black tracking-wide text-sky-300">ROOM CHAT</div><div class="text-[9px] text-slate-400">Messages are visible to players in this room</div></div>
+            <button id="close-game-chat-btn" type="button" class="text-slate-300 hover:text-white text-lg px-1">×</button>
+        </header>
+        <div id="game-chat-messages" aria-live="polite"><div class="text-[11px] text-slate-400 text-center py-4">Say hello to your room!</div></div>
+        <form id="game-chat-form" class="flex gap-2 p-2 border-t border-slate-700">
+            <input id="game-chat-input" maxlength="240" autocomplete="off" placeholder="Message your room…" aria-label="Chat message">
+            <button id="game-chat-send" type="submit">SEND</button>
+        </form>
+    </section>
+    <div id="chat-toast-stack" aria-live="polite" aria-atomic="false"></div>
 
     <div id="settings-popover" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 z-[10000] w-[380px] max-w-[94vw] max-h-[72vh] overflow-y-auto p-3.5 rounded-xl bg-white/98 text-canvas-text shadow-[0_8px_30px_rgba(45,59,69,0.22)] border border-[#c7cdd1] backdrop-blur-md text-xs">
         <div class="flex items-center justify-between pb-2 mb-2 border-b border-[#e2e6ea]">
@@ -3327,6 +3357,10 @@
                 handleLobbyHeartbeat(msg);
                 return;
             }
+            if (msg.type === 'room-chat') {
+                receiveRoomChat(msg);
+                return;
+            }
             if (msg.type === 'room-config') {
                 applyIncomingRoomConfig(msg);
                 return;
@@ -3367,6 +3401,16 @@
             } else if (msg.type === 'toy-prank' && msg.room === currentRoom) {
                 if (msg.targetId === localPlayerId || msg.targetId === 'ALL') {
                     applyIncomingToyPrank(msg);
+                } else if (typeof msg.targetId === 'string' && msg.targetId.startsWith(`${localPlayerId}::`)) {
+                    const rawBotId = msg.targetId.slice(`${localPlayerId}::`.length);
+                    const ownedBot = cpuBots.find(b => b && b.id === rawBotId);
+                    if (ownedBot) {
+                        if (msg.action === 'swap' && Number.isFinite(msg.swapX) && Number.isFinite(msg.swapY)) {
+                            ownedBot.x = msg.swapX; ownedBot.y = msg.swapY;
+                            if (Number.isFinite(msg.swapIsoZ)) ownedBot.isoZ = msg.swapIsoZ;
+                            ownedBot.vx = 0; ownedBot.vy = 0;
+                        } else applyLocalEntityPrankEffect(ownedBot, msg.action, msg.senderName || 'Someone', msg);
+                    }
                 }
             } else if (msg.type === 'leave' && msg.id) {
                 remotePlayers.delete(msg.id);
@@ -9822,124 +9866,88 @@
             }
         }
 
-        function applyLocalEntityPrankEffect(entity, action, senderName = 'Admin') {
+        function applyLocalEntityPrankEffect(entity, action, senderName = 'Admin', packet = {}) {
             if (!entity) return;
             const cx = entity.x + (entity.w || 16) / 2;
             const cy = entity.y + (entity.h || 20) / 2;
-
-            if (action === 'yeet') {
-                entity.vx = (Math.random() - 0.5) * 1400;
-                entity.vy = -980;
+            const randHex = () => '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
+            const fx = (color, count=14) => { if (typeof spawnParticles === 'function') spawnParticles(cx, cy, color, count); };
+            const callout = (label, color='#facc15') => { if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, label, color); };
+            if (action === 'yeet' || action === 'launch') {
+                entity.vx = (Math.random() - 0.5) * (action === 'launch' ? 1900 : 1400);
+                entity.vy = action === 'launch' ? -1450 : -980;
                 entity.grounded = false;
-                if (typeof entity.isoVz === 'number') entity.isoVz = 760;
+                if (typeof entity.isoVz === 'number') entity.isoVz = action === 'launch' ? 1100 : 760;
                 if (typeof spawnShockwave === 'function') spawnShockwave(cx, cy, '#f97316', 44);
-                if (typeof spawnParticles === 'function') spawnParticles(cx, cy, '#fb923c', 18);
-                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'YEETED!', '#f97316');
+                fx('#fb923c', 18); callout(action === 'launch' ? 'LAUNCHED!' : 'YEETED!', '#f97316');
             } else if (action === 'swap') {
-                const oldX = localRunner.x;
-                const oldY = localRunner.y;
-                const oldZ = localRunner.isoZ || 0;
-                localRunner.x = entity.x;
-                localRunner.y = entity.y;
-                localRunner.isoZ = entity.isoZ || 0;
-                entity.x = oldX;
-                entity.y = oldY;
-                if (typeof entity.isoZ === 'number') entity.isoZ = oldZ;
-                if (typeof spawnShockwave === 'function') spawnShockwave(cx, cy, '#a855f7', 36);
-                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'SWAPPED!', '#c084fc');
+                const oldX = localRunner.x, oldY = localRunner.y, oldZ = localRunner.isoZ || 0;
+                localRunner.x = entity.x; localRunner.y = entity.y; localRunner.isoZ = entity.isoZ || 0;
+                entity.x = oldX; entity.y = oldY; if (typeof entity.isoZ === 'number') entity.isoZ = oldZ;
+                if (typeof spawnShockwave === 'function') spawnShockwave(cx, cy, '#a855f7', 36); callout('SWAPPED!', '#c084fc');
             } else if (action === 'pull') {
-                entity.x = localRunner.x + (localRunner.facing || 1) * 28;
-                entity.y = localRunner.y - 6;
-                entity.vx = 0;
-                entity.vy = 0;
-                if (typeof entity.isoZ === 'number') entity.isoZ = localRunner.isoZ || 0;
-                if (typeof spawnShockwave === 'function') spawnShockwave(entity.x + 8, entity.y + 8, '#38bdf8', 32);
-                if (typeof addFloatingCallout === 'function') addFloatingCallout(entity.x + 8, entity.y - 14, 'YOINK!', '#38bdf8');
+                const tx = Number.isFinite(packet.x) ? packet.x : localRunner.x + (localRunner.facing || 1) * 28;
+                const ty = Number.isFinite(packet.y) ? packet.y : localRunner.y - 6;
+                entity.x = tx; entity.y = ty; entity.vx = 0; entity.vy = 0;
+                if (Number.isFinite(packet.isoZ)) entity.isoZ = packet.isoZ; else if (typeof entity.isoZ === 'number') entity.isoZ = localRunner.isoZ || 0;
+                if (typeof spawnShockwave === 'function') spawnShockwave(entity.x + 8, entity.y + 8, '#38bdf8', 32); callout('YOINK!', '#38bdf8');
             } else if (action === 'freeze') {
-                entity.vx = 0;
-                entity.vy = 0;
-                entity.hitstunTimer = 4.0;
-                if (typeof spawnShockwave === 'function') spawnShockwave(cx, cy, '#67e8f9', 38);
-                if (typeof spawnParticles === 'function') spawnParticles(cx, cy, '#a5f3fc', 16);
-                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'FROZEN!', '#67e8f9');
-            } else if (action === 'spin') {
-                entity.rollSpinAngle = (entity.rollSpinAngle || 0) + Math.PI * 12;
-                entity.tiltAngle = 0.85;
-                entity.scaleX = 1.65;
-                entity.scaleY = 0.55;
-                const randHex = () => '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
-                entity.bodyColor = randHex();
-                entity.scarfColor = randHex();
-                entity.hatColor = randHex();
-                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'DIZZY!', '#facc15');
+                entity.vx = 0; entity.vy = 0; entity.hitstunTimer = 4;
+                if (entity === localRunner) window._prankTimers.freeze = 4;
+                if (typeof spawnShockwave === 'function') spawnShockwave(cx, cy, '#67e8f9', 38); fx('#a5f3fc', 16); callout('FROZEN!', '#67e8f9');
+            } else if (action === 'spin' || action === 'wobble') {
+                entity.rollSpinAngle = (entity.rollSpinAngle || 0) + Math.PI * (action === 'wobble' ? 6 : 12);
+                entity.tiltAngle = action === 'wobble' ? 1.35 : .85; entity.scaleX = 1.65; entity.scaleY = .55;
+                entity.bodyColor = randHex(); entity.scarfColor = randHex(); entity.hatColor = randHex();
+                if (entity === localRunner) { window._prankTimers.spin = 5; window._prankTimers.reverseControls = action === 'spin' ? 5 : 2.5; }
+                callout(action === 'wobble' ? 'WOBBLE!' : 'DIZZY!', '#facc15');
             } else if (action === 'bonk') {
-                entity.damage = (entity.damage || 0) + 75;
-                entity.scaleX = 1.8;
-                entity.scaleY = 0.42;
-                entity.vy = -420;
-                if (typeof spawnShockwave === 'function') spawnShockwave(cx, cy, '#ef4444', 36);
-                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, '+75% BONK!', '#ef4444');
+                entity.damage = (entity.damage || 0) + 75; entity.scaleX = 1.8; entity.scaleY = .42; entity.vy = -420; entity.grounded = false;
+                if (typeof spawnShockwave === 'function') spawnShockwave(cx, cy, '#ef4444', 36); fx('#fca5a5', 12); callout('+75% BONK!', '#ef4444');
             } else if (action === 'forceIt') {
-                [localRunner, ...getActiveBots(), ...remotePlayers.values()].forEach((p) => { if (p) p.isIt = false; });
-                entity.isIt = true;
-                entity.itChangedAt = Date.now();
-                if (typeof updateHud === 'function') updateHud();
-                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'YOU ARE IT!', '#f59e0b');
+                [localRunner, ...getActiveBots(), ...remotePlayers.values()].forEach(p => { if (p) p.isIt = false; });
+                entity.isIt = true; entity.itChangedAt = Date.now(); callout('YOU ARE IT!', '#f59e0b');
+            } else if (action === 'boing') {
+                entity.vy = -1250; entity.vx = (Math.random() - .5) * 500; entity.grounded = false;
+                if (typeof spawnShockwave === 'function') spawnShockwave(cx, cy, '#a3e635', 40); fx('#bef264', 20); callout('BOIOIOING!', '#a3e635');
+            } else if (action === 'ragdoll') {
+                entity.vx = (Math.random() - .5) * 900; entity.vy = -650; entity.grounded = false;
+                entity.rollSpinAngle = (entity.rollSpinAngle || 0) + Math.PI * 8; entity.tiltAngle = 1.2; entity.hitstunTimer = 2.2;
+                callout('RAGDOLL!', '#fb7185');
+            } else if (action === 'confetti') {
+                for (let i=0;i<7;i++) fx(randHex(), 5); callout('PARTY TIME!', '#f472b6');
+            } else if (action === 'invert') {
+                window._prankTimers.reverseControls = 8; callout('CONTROLS INVERTED!', '#facc15');
+            } else if (action === 'clear') {
+                window._prankTimers = {}; entity.scaleX = 1; entity.scaleY = 1; entity.tiltAngle = 0; entity.rollSpinAngle = 0; entity.hitstunTimer = 0;
+                applyTargetStatusEffect(entity, 'clear', 0); callout('PRANKS CLEARED!', '#4ade80');
             }
+            if (entity === localRunner && typeof updateHud === 'function') updateHud();
         }
 
         function applyIncomingToyPrank(msg) {
             if (!msg || !msg.action) return;
             window._prankTimers = window._prankTimers || {};
             const sender = msg.senderName || 'Someone';
-
             if (msg.action === 'setValues' && msg.values) {
                 applyTargetValuePatch(localRunner, msg.values);
                 showCanvasToast(`${sender} modified your fighter stats!`);
             } else if (msg.action === 'addEffect' && msg.effectKey) {
                 applyTargetStatusEffect(localRunner, msg.effectKey, msg.duration || 10);
                 showCanvasToast(`${sender} applied [${msg.effectKey.toUpperCase()}] to you!`);
-            } else if (msg.action === 'yeet') {
-                localRunner.vx = (Math.random() - 0.5) * 1400;
-                localRunner.vy = -980;
-                localRunner.grounded = false;
-                localRunner.isoVz = 760;
-                showCanvasToast(`${sender} YEETED you!`);
-            } else if (msg.action === 'swap' && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
-                localRunner.x = msg.x;
-                localRunner.y = msg.y;
-                if (Number.isFinite(msg.isoZ)) localRunner.isoZ = msg.isoZ;
-                localRunner.vx = 0;
-                localRunner.vy = 0;
-                showCanvasToast(`${sender} swapped positions with you!`);
-            } else if (msg.action === 'pull' && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
-                localRunner.x = msg.x;
-                localRunner.y = msg.y;
-                if (Number.isFinite(msg.isoZ)) localRunner.isoZ = msg.isoZ;
-                localRunner.vx = 0;
-                localRunner.vy = 0;
-                showCanvasToast(`${sender} yoinked you!`);
-            } else if (msg.action === 'freeze') {
-                window._prankTimers.freeze = 4.0;
-                localRunner.vx = 0;
-                localRunner.vy = 0;
-                localRunner.hitstunTimer = 4.0;
-                showCanvasToast(`${sender} froze you for 4s!`);
-            } else if (msg.action === 'spin') {
-                window._prankTimers.spin = 5.0;
-                window._prankTimers.reverseControls = 5.0;
-                showCanvasToast(`${sender} scrambled your controls & spin!`);
-            } else if (msg.action === 'bonk') {
-                localRunner.damage = (localRunner.damage || 0) + 75;
-                localRunner.scaleX = 1.8;
-                localRunner.scaleY = 0.42;
-                localRunner.vy = -420;
-                if (typeof updateHud === 'function') updateHud();
-                showCanvasToast(`${sender} bonked you (+75%)!`);
-            } else if (msg.action === 'forceIt') {
-                if (typeof becomeItFromRemoteTag === 'function') becomeItFromRemoteTag();
-                showCanvasToast(`${sender} made you IT!`);
+            } else {
+                if (msg.action === 'swap' && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+                    localRunner.x = msg.x; localRunner.y = msg.y;
+                    if (Number.isFinite(msg.isoZ)) localRunner.isoZ = msg.isoZ;
+                    localRunner.vx = 0; localRunner.vy = 0;
+                    if (typeof spawnShockwave === 'function') spawnShockwave(localRunner.x + 8, localRunner.y + 8, '#a855f7', 36);
+                } else {
+                    applyLocalEntityPrankEffect(localRunner, msg.action, sender, msg);
+                }
+                const labels = {pull:'yoinked you',bonk:'bonked you',yeet:'YEETED you',swap:'swapped you',freeze:'froze you',spin:'scrambled you',forceIt:'made you IT',boing:'boinged you',ragdoll:'ragdolled you',confetti:'hit you with confetti',launch:'launched you',invert:'inverted your controls'};
+                if (labels[msg.action]) showCanvasToast(`${sender} ${labels[msg.action]}!`);
             }
+            if (typeof updateHud === 'function') updateHud();
             if (typeof pushLocalStateToNetwork === 'function') pushLocalStateToNetwork();
         }
 
@@ -10002,6 +10010,9 @@
                 const origLocalX = localRunner.x;
                 const origLocalY = localRunner.y;
                 const origLocalZ = localRunner.isoZ || 0;
+                const targetOldX = t.entity.x;
+                const targetOldY = t.entity.y;
+                const targetOldZ = t.entity.isoZ || 0;
 
                 applyLocalEntityPrankEffect(t.entity, action, senderName);
 
@@ -10012,9 +10023,10 @@
                     senderName,
                     targetId: t.id,
                     action,
-                    x: action === 'swap' ? origLocalX : (localRunner.x + (localRunner.facing || 1) * 28),
-                    y: action === 'swap' ? origLocalY : (localRunner.y - 6),
-                    isoZ: action === 'swap' ? origLocalZ : (localRunner.isoZ || 0),
+                    x: action === 'swap' ? targetOldX : (localRunner.x + (localRunner.facing || 1) * 28),
+                    y: action === 'swap' ? targetOldY : (localRunner.y - 6),
+                    isoZ: action === 'swap' ? targetOldZ : (localRunner.isoZ || 0),
+                    swapX: origLocalX, swapY: origLocalY, swapIsoZ: origLocalZ,
                     updatedAt: Date.now(),
                 };
                 broadcastToyPrankPacket(pkt);
@@ -10056,6 +10068,13 @@
                     <button type="button" class="hacker-mini-btn" data-act="freeze">Freeze</button>
                     <button type="button" class="hacker-mini-btn" data-act="spin">Dizzy</button>
                     <button type="button" class="hacker-mini-btn" data-act="${isAll ? 'bonk' : 'forceIt'}">${isAll ? 'Bonk +75%' : 'Make IT'}</button>
+                    <button type="button" class="hacker-mini-btn" data-act="boing">Boing</button>
+                    <button type="button" class="hacker-mini-btn" data-act="ragdoll">Ragdoll</button>
+                    <button type="button" class="hacker-mini-btn" data-act="wobble">Wobble</button>
+                    <button type="button" class="hacker-mini-btn" data-act="launch">Launch</button>
+                    <button type="button" class="hacker-mini-btn" data-act="confetti">Confetti</button>
+                    <button type="button" class="hacker-mini-btn" data-act="invert">Invert</button>
+                    <button type="button" class="hacker-mini-btn" data-act="clear">Clear</button>
                 </div>
                 <div class="hacker-val-grid">
                     <label class="hacker-val-item">
@@ -10262,7 +10281,7 @@
                         <span class="hacker-title">&gt;_ DEV_OVERRIDE.EXE</span>
                         <span class="hacker-badge">ROOT + SLIDERS</span>
                     </div>
-                    <button class="hacker-close" id="hackerCloseBtn" title="Close (Ctrl+Alt+F8)">[X]</button>
+                    <button class="hacker-close" id="hackerCloseBtn" title="Close (Ctrl+Shift+Q+Q)">[X]</button>
                 </div>
                 <div class="hacker-actions">
                     <button class="hacker-action-btn" id="hackEnableAll">[ ENABLE ALL ]</button>
@@ -10272,7 +10291,7 @@
                 </div>
                 <div class="hacker-body" id="hackerBody"></div>
                 <div class="hacker-footer">
-                    <span>HOTKEY: [CTRL+ALT+F8] TOGGLE MENU</span>
+                    <span>HOTKEY: [CTRL+SHIFT+Q, Q] TOGGLE MENU</span>
                     <span id="hackerActiveCount">ACTIVE: 0</span>
                 </div>
             `;
@@ -10725,14 +10744,55 @@
             }
         }
 
+        let hackerHotkeyLastQ = 0;
         window.addEventListener('keydown', (e) => {
-            if (e.code === 'F8' && e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                if (e.repeat) return;
+            if (e.code !== 'KeyQ' || !e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey || e.repeat) return;
+            const now = performance.now();
+            e.preventDefault(); e.stopImmediatePropagation();
+            if (now - hackerHotkeyLastQ <= 1000) {
+                hackerHotkeyLastQ = 0;
                 toggleDevHackerMenu();
+            } else {
+                hackerHotkeyLastQ = now;
             }
         }, true);
+
+        // Room chat uses the same MQTT / PeerJS / BroadcastChannel mesh as gameplay.
+        const seenChatIds = new Set();
+        function renderRoomChatMessage(msg, announce = true) {
+            const list = document.getElementById('game-chat-messages');
+            if (!list) return;
+            const empty = list.querySelector('.text-slate-400.text-center'); if (empty) empty.remove();
+            const row = document.createElement('div'); row.className = 'game-chat-message';
+            const author = document.createElement('span'); author.className = 'chat-author'; author.textContent = `${String(msg.senderName || 'Player').slice(0,18)}:`;
+            const body = document.createElement('span'); body.textContent = String(msg.text || '').slice(0,240);
+            row.append(author, body); list.appendChild(row); list.scrollTop = list.scrollHeight;
+            if (announce && msg.senderId !== localPlayerId) showRoomChatToast(msg);
+        }
+        function showRoomChatToast(msg) {
+            const stack = document.getElementById('chat-toast-stack'); if (!stack) return;
+            const toast = document.createElement('div'); toast.className = 'chat-toast';
+            const head = document.createElement('div'); head.className = 'text-[10px] font-black text-sky-300 mb-1'; head.textContent = `💬 ${String(msg.senderName || 'Player').slice(0,18)} · ${String(msg.room || currentRoom)}`;
+            const body = document.createElement('div'); body.className = 'text-xs leading-snug'; body.textContent = String(msg.text || '').slice(0,240);
+            toast.append(head, body); stack.appendChild(toast);
+            while (stack.children.length > 4) stack.firstElementChild.remove();
+            setTimeout(() => { toast.classList.add('leaving'); setTimeout(() => toast.remove(), 380); }, 5200);
+        }
+        function receiveRoomChat(msg) {
+            if (!msg || msg.room !== currentRoom || !msg.id || seenChatIds.has(msg.id)) return;
+            seenChatIds.add(msg.id); if (seenChatIds.size > 300) seenChatIds.delete(seenChatIds.values().next().value);
+            renderRoomChatMessage(msg, true);
+        }
+        function sendRoomChat(text) {
+            const clean = String(text || '').trim().slice(0,240); if (!clean) return;
+            const msg = { type:'room-chat', room:currentRoom, id:`${localPlayerId}-${Date.now()}-${Math.random().toString(36).slice(2,7)}`, senderId:localPlayerId, senderName:getEffectivePlayerName(), text:clean, updatedAt:Date.now() };
+            seenChatIds.add(msg.id); renderRoomChatMessage(msg, false);
+            if (typeof broadcastToyPrankPacket === 'function') broadcastToyPrankPacket(msg);
+        }
+        const chatPanel = document.getElementById('game-chat-panel');
+        document.getElementById('open-game-chat-btn')?.addEventListener('click', () => { chatPanel?.classList.toggle('open'); if (chatPanel?.classList.contains('open')) document.getElementById('game-chat-input')?.focus(); });
+        document.getElementById('close-game-chat-btn')?.addEventListener('click', () => chatPanel?.classList.remove('open'));
+        document.getElementById('game-chat-form')?.addEventListener('submit', (e) => { e.preventDefault(); const input=document.getElementById('game-chat-input'); sendRoomChat(input.value); input.value=''; input.focus(); });
 
         // Initialize customizer swatches, fighter roster, and multiplayer network
         applyLocalPaletteUI();
