@@ -2163,6 +2163,7 @@
         let lobbyPulseTimer = 0;
 
         const remotePlayers = new Map();
+        const remoteBots = new Map();
         const discoveredLobbies = new Map();
 
         // Physics constants
@@ -3337,12 +3338,31 @@
                 updatePlayerCountBadge();
                 updateHud();
             } else if (msg.type === 'tagged') {
-                if (msg.targetId === localPlayerId && msg.room === currentRoom) {
-                    becomeItFromRemoteTag();
+                if (msg.room === currentRoom) {
+                    if (msg.targetId === localPlayerId) {
+                        becomeItFromRemoteTag();
+                    } else if (typeof msg.targetId === 'string' && msg.targetId.startsWith(`${localPlayerId}::`)) {
+                        const rawBotId = msg.targetId.slice(`${localPlayerId}::`.length);
+                        const ownedBot = cpuBots.find(b => b && b.id === rawBotId);
+                        if (ownedBot) {
+                            [localRunner, ...getActiveBots(), ...remotePlayers.values(), ...remoteBots.values()].forEach(p => { if (p) p.isIt = false; });
+                            ownedBot.isIt = true;
+                            ownedBot.itChangedAt = Date.now();
+                            updateHud();
+                        }
+                    }
                 }
             } else if (msg.type === 'smash-hit') {
-                if (msg.targetId === localPlayerId && msg.room === currentRoom && isBattleMode()) {
-                    takeSmashHit(localRunner, msg.attackerId, msg.damage || 8, msg.angle ?? -0.45, msg.baseKb || 220);
+                if (msg.room === currentRoom && isBattleMode()) {
+                    if (msg.targetId === localPlayerId) {
+                        takeSmashHit(localRunner, msg.attackerId, msg.damage || 8, msg.angle ?? -0.45, msg.baseKb || 220);
+                    } else if (typeof msg.targetId === 'string' && msg.targetId.startsWith(`${localPlayerId}::`)) {
+                        const rawBotId = msg.targetId.slice(`${localPlayerId}::`.length);
+                        const ownedBot = cpuBots.find(b => b && b.id === rawBotId);
+                        if (ownedBot) {
+                            takeSmashHit(ownedBot, msg.attackerId, msg.damage || 8, msg.angle ?? -0.45, msg.baseKb || 220);
+                        }
+                    }
                 }
             } else if (msg.type === 'toy-prank' && msg.room === currentRoom) {
                 if (msg.targetId === localPlayerId || msg.targetId === 'ALL') {
@@ -3350,6 +3370,9 @@
                 }
             } else if (msg.type === 'leave' && msg.id) {
                 remotePlayers.delete(msg.id);
+                for (const [bid, rb] of remoteBots.entries()) {
+                    if (rb.ownerId === msg.id) remoteBots.delete(bid);
+                }
                 evaluateRoomHost();
                 updatePlayerCountBadge();
                 updateHud();
@@ -3518,6 +3541,50 @@
                 ? toNormalizedCoords(localRunner.grapple.ax, localRunner.grapple.ay)
                 : { nx: 0, ny: 0 };
 
+            const ownerName = getEffectivePlayerName();
+            const serializedBots = getActiveBots()
+                .filter(b => b && !b.isDummy && !b.isRemoteBot)
+                .map((bot, idx) => {
+                    const bPos = toNormalizedCoords(bot.x, bot.y);
+                    return {
+                        id: `${localPlayerId}::${bot.id}`,
+                        ownerId: localPlayerId,
+                        botIndex: idx + 1,
+                        arenaMap,
+                        mapScroll: arenaMap === 'myuvu' ? mapMyuvuView.scrollTop / Math.max(1, canvas.height) : 0,
+                        fighterClass: bot.fighterClass,
+                        nx: bPos.nx,
+                        ny: bPos.ny,
+                        vx: Math.round(bot.vx),
+                        vy: Math.round(bot.vy),
+                        facing: bot.facing,
+                        grounded: bot.grounded,
+                        shielding: bot.shielding,
+                        shieldHp: Number(bot.shieldHp.toFixed(1)),
+                        isIt: bot.isIt,
+                        itChangedAt: bot.itChangedAt,
+                        damage: Math.round(bot.damage),
+                        kos: bot.kos,
+                        attackActive: bot.attackTimer > 0,
+                        attackMove: bot.attackMove,
+                        attackTimer: Number(bot.attackTimer.toFixed(3)),
+                        isoRpgLayer: arenaMap === 'isometric' ? (bot.isoRpgLayer ?? isoRpg.layer) : 0,
+                        walkCycle: Number((bot.walkCycle % (Math.PI * 2)).toFixed(3)),
+                        scaleX: Number(bot.scaleX.toFixed(3)),
+                        scaleY: Number(bot.scaleY.toFixed(3)),
+                        tiltAngle: Number(bot.tiltAngle.toFixed(3)),
+                        rollSpinAngle: Number(bot.rollSpinAngle.toFixed(3)),
+                        hitFlashTimer: Number(bot.hitFlashTimer.toFixed(3)),
+                        invulnTimer: Number(bot.invulnTimer.toFixed(3)),
+                        respawnPlatformTimer: Number(bot.respawnPlatformTimer.toFixed(3)),
+                        crouching: !!bot.crouching,
+                        bodyColor: bot.bodyColor,
+                        scarfColor: bot.scarfColor,
+                        hatColor: bot.hatColor,
+                        label: `CPU ${idx + 1} (${ownerName})`
+                    };
+                });
+
             return {
                 id: localPlayerId,
                 room: currentRoom,
@@ -3562,6 +3629,7 @@
                 scarfColor: localRunner.scarfColor,
                 hatColor: localRunner.hatColor,
                 label: getEffectivePlayerName(),
+                bots: serializedBots,
                 grappleActive: localRunner.grapple.active,
                 gax: gAnchor.nx,
                 gay: gAnchor.ny,
@@ -3574,6 +3642,9 @@
             const age = Date.now() - (data.updatedAt || 0);
             if (age > 12000) {
                 remotePlayers.delete(data.id);
+                for (const [bid, rb] of remoteBots.entries()) {
+                    if (rb.ownerId === data.id) remoteBots.delete(bid);
+                }
                 return;
             }
 
@@ -3646,15 +3717,77 @@
             rp.grapple.active = !!data.grappleActive;
             rp.grapple.ax = screenGrapple.px;
             rp.grapple.ay = screenGrapple.py;
+
+            const incomingBotIds = new Set();
+            if (Array.isArray(data.bots)) {
+                for (const bData of data.bots) {
+                    if (!bData || !bData.id) continue;
+                    incomingBotIds.add(bData.id);
+                    const bArena = bData.arenaMap || data.arenaMap;
+                    const bInWorld = (arenaMap === 'world' && bArena === 'world') || (arenaMap === 'isometric' && bArena === 'isometric');
+                    const bPos = fromNormalizedCoords(bData.nx, bData.ny, bInWorld);
+                    const bScrollDelta = arenaMap === 'myuvu' && bArena === 'myuvu' && Number.isFinite(bData.mapScroll)
+                        ? bData.mapScroll * canvas.height - mapMyuvuView.scrollTop
+                        : 0;
+                    bPos.py += bScrollDelta;
+
+                    let rb = remoteBots.get(bData.id);
+                    if (!rb) {
+                        rb = createRunnerEntity(bData.id, bPos.px, bPos.py, bData.fighterClass || 'vanguard', 1, !!bData.isIt);
+                        rb.isRemoteBot = true;
+                        rb.ownerId = data.id;
+                        rb.targetX = bPos.px;
+                        rb.targetY = bPos.py;
+                        remoteBots.set(bData.id, rb);
+                    }
+                    rb.arenaMap = bArena;
+                    rb.isoRpgLayer = Number.isFinite(bData.isoRpgLayer) ? bData.isoRpgLayer : 0;
+                    rb.fighterClass = bData.fighterClass || rb.fighterClass;
+                    rb.targetX = bPos.px;
+                    rb.targetY = bPos.py;
+                    rb.vx = bData.vx || 0;
+                    rb.vy = bData.vy || 0;
+                    rb.facing = bData.facing || 1;
+                    rb.grounded = !!bData.grounded;
+                    rb.shielding = !!bData.shielding;
+                    if (Number.isFinite(bData.shieldHp)) rb.shieldHp = bData.shieldHp;
+                    rb.isIt = !!bData.isIt;
+                    rb.itChangedAt = bData.itChangedAt || 0;
+                    rb.damage = bData.damage ?? rb.damage;
+                    rb.kos = bData.kos || rb.kos;
+                    rb.attackTimer = Number.isFinite(bData.attackTimer)
+                        ? Math.max(0, bData.attackTimer)
+                        : (bData.attackActive ? 0.16 : 0);
+                    if (bData.attackActive || bData.attackTimer > 0) rb.attackMove = bData.attackMove || 'jab1';
+                    if (Number.isFinite(bData.walkCycle)) {
+                        rb.targetWalkCycle = bData.walkCycle;
+                        rb.hasSyncedWalkCycle = true;
+                    }
+                    if (Number.isFinite(bData.scaleX)) rb.targetScaleX = bData.scaleX;
+                    if (Number.isFinite(bData.scaleY)) rb.targetScaleY = bData.scaleY;
+                    if (Number.isFinite(bData.tiltAngle)) rb.targetTiltAngle = bData.tiltAngle;
+                    if (Number.isFinite(bData.rollSpinAngle)) rb.targetRollSpinAngle = bData.rollSpinAngle;
+                    if (Number.isFinite(bData.hitFlashTimer)) rb.hitFlashTimer = Math.max(0, bData.hitFlashTimer);
+                    if (Number.isFinite(bData.invulnTimer)) rb.invulnTimer = Math.max(0, bData.invulnTimer);
+                    if (Number.isFinite(bData.respawnPlatformTimer)) rb.respawnPlatformTimer = Math.max(0, bData.respawnPlatformTimer);
+                    if (typeof bData.crouching === 'boolean') rb.crouching = bData.crouching;
+                    rb.bodyColor = bData.bodyColor || rb.bodyColor;
+                    rb.scarfColor = bData.scarfColor || rb.scarfColor;
+                    rb.hatColor = bData.hatColor || rb.hatColor;
+                    rb.label = bData.label || rb.label || 'CPU';
+                    rb.lastSeen = Date.now();
+                }
+            }
+            for (const [bid, rb] of remoteBots.entries()) {
+                if (rb.ownerId === data.id && !incomingBotIds.has(bid)) {
+                    remoteBots.delete(bid);
+                }
+            }
         }
 
         function reconcileItAuthority() {
             const activeRemotes = Array.from(remotePlayers.values());
             if (activeRemotes.length === 0) return;
-
-            if (!botUserManuallyToggled && botCount > 0) {
-                setBotCount(0, true);
-            }
 
             if (matchMode !== 'tag') return;
 
@@ -3696,6 +3829,7 @@
                 roomMetaUnsubscribe = null;
             }
             remotePlayers.clear();
+            remoteBots.clear();
             localJoinedAt = Date.now();
             amIHost = true;
             currentHostId = localPlayerId;
@@ -3733,6 +3867,9 @@
                     for (const existingId of remotePlayers.keys()) {
                         if (!seenIds.has(existingId)) {
                             remotePlayers.delete(existingId);
+                            for (const [bid, rb] of remoteBots.entries()) {
+                                if (rb.ownerId === existingId) remoteBots.delete(bid);
+                            }
                         }
                     }
                     evaluateRoomHost();
@@ -6607,6 +6744,9 @@
             for (const rp of remotePlayers.values()) {
                 if ((rp.isoRpgLayer ?? 0) === isoRpg.layer) enqueueRunner(rp, rp.label || 'Fighter', false);
             }
+            for (const rb of remoteBots.values()) {
+                if ((rb.isoRpgLayer ?? 0) === isoRpg.layer) enqueueRunner(rb, rb.label || 'CPU', false);
+            }
             const activeBotsIso = getActiveBots();
             for (let i = 0; i < activeBotsIso.length; i++) {
                 const bot = activeBotsIso[i];
@@ -7889,7 +8029,7 @@
         }
 
         function resolveFighterPushboxes(dt) {
-            const allFighters = [localRunner, ...getActiveBots(), ...remotePlayers.values()];
+            const allFighters = [localRunner, ...getActiveBots(), ...remotePlayers.values(), ...remoteBots.values()];
             for (let i = 0; i < allFighters.length; i++) {
                 for (let j = i + 1; j < allFighters.length; j++) {
                     const a = allFighters[i];
@@ -8127,7 +8267,7 @@
                 projectiles = [];
                 return;
             }
-            const targets = [localRunner, ...getActiveBots(), ...remotePlayers.values()];
+            const targets = [localRunner, ...getActiveBots(), ...remotePlayers.values(), ...remoteBots.values()];
             for (let i = projectiles.length - 1; i >= 0; i--) {
                 const p = projectiles[i];
                 p.life -= dt;
@@ -8196,7 +8336,7 @@
         function handleFightingLogic() {
             if (!isBattleMode()) return;
             const fighters = [localRunner, ...getActiveBots()];
-            const allTargets = [localRunner, ...getActiveBots(), ...remotePlayers.values()];
+            const allTargets = [localRunner, ...getActiveBots(), ...remotePlayers.values(), ...remoteBots.values()];
 
             for (const attacker of fighters) {
                 if (attacker.attackTimer <= 0 || attacker.attackHit) continue;
@@ -8246,7 +8386,7 @@
                 return;
             }
 
-            const allParticipants = [localRunner, ...getActiveBots(), ...remotePlayers.values()];
+            const allParticipants = [localRunner, ...getActiveBots(), ...remotePlayers.values(), ...remoteBots.values()];
             const itRunner = allParticipants.find(p => p.isIt);
             if (!itRunner) return;
 
@@ -8265,7 +8405,7 @@
                     const isBotVsBot = (cpuBots.includes(itRunner) && cpuBots.includes(other));
                     if (!isLocalInvolved && !isBotVsBot) continue;
 
-                    const isOtherRemote = remotePlayers.has(other.id);
+                    const isOtherRemote = remotePlayers.has(other.id) || remoteBots.has(other.id);
 
                     itRunner.isIt = false;
                     other.isIt = true;
@@ -8866,6 +9006,35 @@
                     rp.walkCycle = 0;
                 }
             }
+
+            for (const [bid, rb] of remoteBots.entries()) {
+                if (now - (rb.lastSeen || 0) > 12000) {
+                    remoteBots.delete(bid);
+                    continue;
+                }
+                const lerpFactor = Math.min(1, dt * 18);
+                rb.x += (rb.targetX - rb.x) * lerpFactor;
+                rb.y += (rb.targetY - rb.y) * lerpFactor;
+                if (rb.attackTimer > 0) rb.attackTimer -= dt;
+                if (rb.hitFlashTimer > 0) rb.hitFlashTimer = Math.max(0, rb.hitFlashTimer - dt);
+                if (rb.invulnTimer > 0) rb.invulnTimer = Math.max(0, rb.invulnTimer - dt);
+                if (rb.respawnPlatformTimer > 0) rb.respawnPlatformTimer = Math.max(0, rb.respawnPlatformTimer - dt);
+                rb.scaleX += (rb.targetScaleX - rb.scaleX) * lerpFactor;
+                rb.scaleY += (rb.targetScaleY - rb.scaleY) * lerpFactor;
+                rb.tiltAngle += (rb.targetTiltAngle - rb.tiltAngle) * lerpFactor;
+                rb.rollSpinAngle += (rb.targetRollSpinAngle - rb.rollSpinAngle) * lerpFactor;
+                if (rb.hasSyncedWalkCycle) {
+                    const cycleDelta = Math.atan2(
+                        Math.sin(rb.targetWalkCycle - rb.walkCycle),
+                        Math.cos(rb.targetWalkCycle - rb.walkCycle)
+                    );
+                    rb.walkCycle = (rb.walkCycle + cycleDelta * lerpFactor + Math.PI * 2) % (Math.PI * 2);
+                } else if (rb.grounded && Math.abs(rb.vx) > 15) {
+                    rb.walkCycle += Math.abs(rb.vx) * dt * 0.085;
+                } else {
+                    rb.walkCycle = 0;
+                }
+            }
         }
 
         function drawRunner(r, tagLabel = null, isLocal = false) {
@@ -9214,6 +9383,9 @@
                 for (const rp of remotePlayers.values()) {
                     drawRunner(rp, rp.label || 'Fighter', false);
                 }
+                for (const rb of remoteBots.values()) {
+                    drawRunner(rb, rb.label || 'CPU', false);
+                }
                 const activeBotsDraw = getActiveBots();
                 activeBotsDraw.forEach((bot, idx) => {
                     const label = bot.isDummy ? `Dummy ${idx + 1}` : `CPU ${idx + 1}`;
@@ -9439,6 +9611,16 @@
                     name: rp.label || 'Player',
                     type: rp.isIt ? 'PLAYER · IT' : 'PLAYER',
                     entity: rp,
+                });
+            });
+
+            remoteBots.forEach((rb) => {
+                if (!rb) return;
+                targets.push({
+                    id: rb.id,
+                    name: rb.label || 'Remote CPU',
+                    type: rb.isIt ? 'REMOTE BOT · IT' : 'REMOTE BOT',
+                    entity: rb,
                 });
             });
 
@@ -10544,7 +10726,7 @@
         }
 
         window.addEventListener('keydown', (e) => {
-            if (e.code === 'F8' && e.ctrlKey && e.altKey) {
+            if (e.code === 'F8' && e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 if (e.repeat) return;
