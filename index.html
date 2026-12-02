@@ -4345,7 +4345,7 @@
         }
 
         function setBotCount(count, automatic = false, customClassKey = null) {
-            const targetCount = Math.max(0, Math.floor(Number(count) || 0));
+            const targetCount = Math.min(200, Math.max(0, Math.floor(Number(count) || 0)));
             while (cpuBots.length < targetCount) {
                 spawnSingleCpuBot(customClassKey);
             }
@@ -9386,6 +9386,15 @@
         let savedBaseStats = null;
         let prevVyForJumpDetect = 0;
 
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
         function formatSliderValue(meta, val) {
             if (meta.unit === '+') return `+${Math.round(val)}`;
             if (meta.unit === '%') return `${Math.round(val)}%`;
@@ -9500,10 +9509,14 @@
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'hacker-tp-btn';
-                btn.innerHTML = `
-                    <span>Teleport to <b>${t.name}</b></span>
-                    <span class="hacker-tp-meta">[${t.type}]</span>
-                `;
+                const label = document.createElement('span');
+                const name = document.createElement('b');
+                name.textContent = t.name;
+                label.append('Teleport to ', name);
+                const meta = document.createElement('span');
+                meta.className = 'hacker-tp-meta';
+                meta.textContent = `[${t.type}]`;
+                btn.append(label, meta);
                 btn.addEventListener('click', () => teleportToTarget(t));
                 listEl.appendChild(btn);
             });
@@ -9864,8 +9877,8 @@
 
             card.innerHTML = `
                 <div class="hacker-prank-header">
-                    <span><b>${isAll ? 'ALL PLAYERS & BOTS' : targetObj.name}</b></span>
-                    <span class="hacker-tp-meta">[${isAll ? 'ROOM WIDE' : targetObj.type}]</span>
+                    <span><b>${isAll ? 'ALL PLAYERS &amp; BOTS' : escapeHtml(targetObj.name)}</b></span>
+                    <span class="hacker-tp-meta">[${isAll ? 'ROOM WIDE' : escapeHtml(targetObj.type)}]</span>
                 </div>
                 <div class="hacker-prank-grid">
                     <button type="button" class="hacker-mini-btn" data-act="yeet">Yeet</button>
@@ -9998,7 +10011,7 @@
                 <div class="hacker-cpu-bar">
                     <div class="hacker-prank-header">
                         <span><b>ACTIVE CPUs: ${botCount}</b></span>
-                        <span class="hacker-tp-meta">${arenaMap === 'training' && matchMode === 'battle' ? '[TRAINING DUMMIES ACTIVE]' : '[UNLIMITED SPAWNER]'}</span>
+                        <span class="hacker-tp-meta">${arenaMap === 'training' && matchMode === 'battle' ? '[TRAINING DUMMIES ACTIVE]' : '[MAX 200 CPUs]'}</span>
                     </div>
                     <div class="hacker-cpu-row">
                         <button type="button" class="hacker-mini-btn" id="cpuSub1">-1</button>
@@ -10010,7 +10023,7 @@
                     <div class="hacker-cpu-row">
                         <select class="hacker-cpu-select" id="cpuClassSelect" title="Fighter class for newly added CPUs">
                             <option value="random"${selectedClass === 'random' ? ' selected' : ''}>Class: Random Mix</option>
-                            ${classKeys.map(k => `<option value="${k}"${selectedClass === k ? ' selected' : ''}>Class: ${(FIGHTER_CLASSES[k]?.name || k)}</option>`).join('')}
+                            ${classKeys.map(k => `<option value="${escapeHtml(k)}"${selectedClass === k ? ' selected' : ''}>Class: ${escapeHtml(FIGHTER_CLASSES[k]?.name || k)}</option>`).join('')}
                         </select>
                         <input type="number" class="hacker-cpu-input" id="cpuExactInput" min="0" max="200" value="${botCount}" title="Exact CPU count">
                         <button type="button" class="hacker-mini-btn" id="cpuSetExactBtn">Set Count</button>
@@ -10045,7 +10058,8 @@
 
             const exactInput = container.querySelector('#cpuExactInput');
             const applyExact = () => {
-                const val = Math.max(0, parseInt(exactInput.value, 10) || 0);
+                const val = Math.min(200, Math.max(0, parseInt(exactInput.value, 10) || 0));
+                exactInput.value = val;
                 setBotCount(val, false, getChosenClass());
                 showCanvasToast(`CPU COUNT SET TO ${val}`);
             };
@@ -10062,8 +10076,15 @@
                     const chip = document.createElement('span');
                     chip.className = 'hacker-cpu-chip';
                     const clsName = FIGHTER_CLASSES[bot.fighterClass]?.name || bot.fighterClass;
-                    chip.innerHTML = `<span>CPU ${i + 1} (${clsName})</span><button type="button" class="hacker-cpu-del" title="Remove CPU ${i + 1}">X</button>`;
-                    chip.querySelector('.hacker-cpu-del').addEventListener('click', () => removeSpecificCpuBot(bot.id));
+                    const label = document.createElement('span');
+                    label.textContent = `CPU ${i + 1} (${clsName})`;
+                    const removeBtn = document.createElement('button');
+                    removeBtn.type = 'button';
+                    removeBtn.className = 'hacker-cpu-del';
+                    removeBtn.title = `Remove CPU ${i + 1}`;
+                    removeBtn.textContent = 'X';
+                    chip.append(label, removeBtn);
+                    removeBtn.addEventListener('click', () => removeSpecificCpuBot(bot.id));
                     chipList.appendChild(chip);
                 });
             }
