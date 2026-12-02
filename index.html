@@ -164,6 +164,548 @@
         .myuvu-card {
             box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
         }
+    
+/* ===== F8 DEV HACKER MENU (PHOSPHOR GREEN TERMINAL) ===== */
+#devHackerOverlay {
+    position: fixed;
+    top: 56px;
+    right: 20px;
+    width: 390px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 80px);
+    background: rgba(3, 14, 7, 0.94);
+    border: 1.5px solid #00ff66;
+    box-shadow: 0 0 24px rgba(0, 255, 102, 0.28), inset 0 0 18px rgba(0, 255, 102, 0.08);
+    border-radius: 8px;
+    color: #b8ffd2;
+    font-family: 'Courier New', Consolas, monospace;
+    z-index: 99999;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    backdrop-filter: blur(8px);
+    user-select: none;
+}
+
+#devHackerOverlay.open {
+    display: flex;
+    animation: hackerBoot 0.16s ease-out;
+}
+
+@keyframes hackerBoot {
+    from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+#devHackerOverlay::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 255, 102, 0.03) 0px,
+        rgba(0, 255, 102, 0.03) 1px,
+        transparent 1px,
+        transparent 3px
+    );
+    pointer-events: none;
+    z-index: 1;
+}
+
+.hacker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: rgba(0, 255, 102, 0.12);
+    border-bottom: 1px solid rgba(0, 255, 102, 0.35);
+    cursor: grab;
+    position: relative;
+    z-index: 2;
+}
+
+.hacker-header:active {
+    cursor: grabbing;
+}
+
+.hacker-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: #00ff66;
+    text-shadow: 0 0 8px rgba(0, 255, 102, 0.65);
+}
+
+.hacker-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    border: 1px solid #00ff66;
+    border-radius: 4px;
+    color: #00ff66;
+    background: rgba(0, 255, 102, 0.1);
+}
+
+.hacker-close {
+    background: transparent;
+    border: 1px solid rgba(0, 255, 102, 0.4);
+    color: #00ff66;
+    font-family: inherit;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.hacker-close:hover {
+    background: #00ff66;
+    color: #031208;
+    font-weight: bold;
+}
+
+.hacker-actions {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(0, 255, 102, 0.25);
+    position: relative;
+    z-index: 2;
+}
+
+.hacker-action-btn {
+    background: rgba(0, 255, 102, 0.08);
+    border: 1px solid rgba(0, 255, 102, 0.45);
+    color: #00ff66;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+    text-align: center;
+}
+
+.hacker-action-btn:hover {
+    background: #00ff66;
+    color: #021107;
+    box-shadow: 0 0 10px rgba(0, 255, 102, 0.55);
+}
+
+.hacker-body {
+    padding: 10px 12px 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+    z-index: 2;
+}
+
+.hacker-body::-webkit-scrollbar {
+    width: 6px;
+}
+
+.hacker-body::-webkit-scrollbar-thumb {
+    background: rgba(0, 255, 102, 0.4);
+    border-radius: 3px;
+}
+
+.hacker-section-label {
+    font-size: 10px;
+    letter-spacing: 1.4px;
+    color: #4ade80;
+    border-bottom: 1px dashed rgba(0, 255, 102, 0.3);
+    padding-bottom: 3px;
+    margin-bottom: 2px;
+    text-transform: uppercase;
+}
+
+.hacker-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    background: rgba(0, 255, 102, 0.04);
+    border: 1px solid rgba(0, 255, 102, 0.16);
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.hacker-toggle-row:hover {
+    background: rgba(0, 255, 102, 0.1);
+    border-color: rgba(0, 255, 102, 0.45);
+}
+
+.hacker-tp-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.hacker-tp-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 9px;
+    background: rgba(0, 255, 102, 0.06);
+    border: 1px solid rgba(0, 255, 102, 0.28);
+    border-radius: 5px;
+    color: #d8ffe6;
+    font-family: inherit;
+    font-size: 11px;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.hacker-tp-btn:hover {
+    background: rgba(0, 255, 102, 0.2);
+    border-color: #00ff66;
+}
+
+.hacker-tp-meta {
+    font-size: 9px;
+    color: #4ade80;
+    text-transform: uppercase;
+}
+
+.hacker-prank-card {
+    background: rgba(0, 255, 102, 0.05);
+    border: 1px solid rgba(0, 255, 102, 0.25);
+    border-radius: 6px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.hacker-prank-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #e6fff0;
+}
+
+.hacker-prank-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+}
+
+.hacker-mini-btn {
+    padding: 4px 5px;
+    background: rgba(0, 255, 102, 0.09);
+    border: 1px solid rgba(0, 255, 102, 0.32);
+    border-radius: 4px;
+    color: #b7ffcf;
+    font-family: inherit;
+    font-size: 9.5px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+}
+
+.hacker-mini-btn:hover {
+    background: rgba(0, 255, 102, 0.24);
+    border-color: #00ff66;
+    color: #ffffff;
+}
+
+.hacker-mini-btn:active {
+    transform: scale(0.96);
+}
+
+.hacker-val-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px 8px;
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px dashed rgba(0, 255, 102, 0.22);
+}
+
+.hacker-val-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 9.5px;
+    color: #9efcb9;
+}
+
+.hacker-val-item-top {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 700;
+}
+
+.hacker-val-item input[type="range"] {
+    width: 100%;
+    height: 4px;
+    accent-color: #00ff66;
+    cursor: pointer;
+}
+
+.hacker-fx-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px dashed rgba(0, 255, 102, 0.22);
+}
+
+.hacker-fx-chip {
+    padding: 3px 6px;
+    font-size: 9px;
+    font-weight: 700;
+    font-family: inherit;
+    border-radius: 4px;
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    background: rgba(56, 189, 248, 0.1);
+    color: #bae6fd;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+.hacker-fx-chip:hover {
+    background: rgba(56, 189, 248, 0.26);
+    border-color: #38bdf8;
+    color: #ffffff;
+}
+
+.hacker-cpu-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: rgba(0, 255, 102, 0.05);
+    border: 1px solid rgba(0, 255, 102, 0.28);
+    border-radius: 6px;
+    padding: 8px;
+}
+
+.hacker-cpu-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.hacker-cpu-input {
+    width: 68px;
+    background: rgba(0, 15, 8, 0.9);
+    border: 1px solid rgba(0, 255, 102, 0.45);
+    border-radius: 4px;
+    color: #00ff66;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 6px;
+    text-align: center;
+}
+
+.hacker-cpu-select {
+    background: rgba(0, 15, 8, 0.9);
+    border: 1px solid rgba(0, 255, 102, 0.45);
+    border-radius: 4px;
+    color: #b7ffcf;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 4px 6px;
+    cursor: pointer;
+}
+
+.hacker-cpu-chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-height: 110px;
+    overflow-y: auto;
+}
+
+.hacker-cpu-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    background: rgba(0, 255, 102, 0.08);
+    border: 1px solid rgba(0, 255, 102, 0.3);
+    color: #d1fae5;
+    font-size: 9.5px;
+    font-weight: 700;
+}
+
+.hacker-cpu-del {
+    background: rgba(239, 68, 68, 0.2);
+    border: 1px solid rgba(239, 68, 68, 0.55);
+    color: #fca5a5;
+    border-radius: 3px;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 0 4px;
+    cursor: pointer;
+}
+
+.hacker-cpu-del:hover {
+    background: rgba(239, 68, 68, 0.45);
+    color: #ffffff;
+}
+
+.hacker-slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 7px 9px;
+    background: rgba(0, 255, 102, 0.04);
+    border: 1px solid rgba(0, 255, 102, 0.22);
+    border-radius: 5px;
+}
+
+.hacker-slider-row.modified {
+    border-color: #00ff66;
+    background: rgba(0, 255, 102, 0.1);
+}
+
+.hacker-slider-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.hacker-slider-name {
+    font-size: 11px;
+    font-weight: 700;
+    color: #d8ffe6;
+}
+
+.hacker-slider-val-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.hacker-slider-val {
+    font-size: 11px;
+    font-weight: 700;
+    color: #00ff66;
+    min-width: 48px;
+    text-align: right;
+}
+
+.hacker-slider-reset {
+    background: transparent;
+    border: 1px solid rgba(0, 255, 102, 0.35);
+    color: #4ade80;
+    font-family: inherit;
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.hacker-slider-reset:hover {
+    background: #00ff66;
+    color: #021107;
+}
+
+.hacker-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 5px;
+    background: rgba(0, 255, 102, 0.2);
+    border-radius: 3px;
+    outline: none;
+    cursor: pointer;
+}
+
+.hacker-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #00ff66;
+    box-shadow: 0 0 8px rgba(0, 255, 102, 0.8);
+    cursor: pointer;
+}
+
+.hacker-range::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border: none;
+    border-radius: 50%;
+    background: #00ff66;
+    box-shadow: 0 0 8px rgba(0, 255, 102, 0.8);
+    cursor: pointer;
+}
+
+.hacker-toggle-row.active {
+    background: rgba(0, 255, 102, 0.15);
+    border-color: #00ff66;
+    box-shadow: inset 0 0 8px rgba(0, 255, 102, 0.18);
+}
+
+.hacker-toggle-info {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.hacker-toggle-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: #d8ffe6;
+}
+
+.hacker-toggle-row.active .hacker-toggle-name {
+    color: #00ff66;
+    text-shadow: 0 0 6px rgba(0, 255, 102, 0.5);
+}
+
+.hacker-toggle-desc {
+    font-size: 10px;
+    color: #74c69d;
+}
+
+.hacker-pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 255, 102, 0.4);
+    color: #52b788;
+    min-width: 44px;
+    text-align: center;
+}
+
+.hacker-toggle-row.active .hacker-pill {
+    background: #00ff66;
+    color: #021107;
+    border-color: #00ff66;
+    box-shadow: 0 0 8px rgba(0, 255, 102, 0.6);
+}
+
+.hacker-footer {
+    padding: 6px 12px;
+    font-size: 10px;
+    color: #52b788;
+    border-top: 1px solid rgba(0, 255, 102, 0.2);
+    display: flex;
+    justify-content: space-between;
+    background: rgba(0, 20, 9, 0.9);
+    position: relative;
+    z-index: 2;
+}
+
     </style>
 </head>
 <body class="min-h-screen bg-white text-canvas-text select-none">
@@ -2184,8 +2726,8 @@
         trainingDummies.forEach(d => { d.isDummy = true; d.damage = d.dummyBaseDmg; });
 
         function getActiveBots() {
-            if (arenaMap === 'training' && matchMode === 'battle') return trainingDummies;
-            return cpuBots.slice(0, botCount);
+            const list = (arenaMap === 'training' && matchMode === 'battle') ? trainingDummies : cpuBots.slice(0, botCount);
+            return list.filter(Boolean);
         }
 
         function getEffectivePlayerName() {
@@ -2802,6 +3344,10 @@
                 if (msg.targetId === localPlayerId && msg.room === currentRoom && isBattleMode()) {
                     takeSmashHit(localRunner, msg.attackerId, msg.damage || 8, msg.angle ?? -0.45, msg.baseKb || 220);
                 }
+            } else if (msg.type === 'toy-prank' && msg.room === currentRoom) {
+                if (msg.targetId === localPlayerId || msg.targetId === 'ALL') {
+                    applyIncomingToyPrank(msg);
+                }
             } else if (msg.type === 'leave' && msg.id) {
                 remotePlayers.delete(msg.id);
                 evaluateRoomHost();
@@ -3116,8 +3662,12 @@
             const itPlayers = allPlayers.filter(p => p.isIt);
 
             if (itPlayers.length === 0) {
-                allPlayers.sort((a, b) => a.id.localeCompare(b.id));
-                if (allPlayers[0].id === localPlayerId) {
+                const eligible = window.devCheats?.cannotBeTagged
+                    ? allPlayers.filter(p => p.id !== localPlayerId)
+                    : allPlayers;
+                const pool = eligible.length > 0 ? eligible : allPlayers;
+                pool.sort((a, b) => a.id.localeCompare(b.id));
+                if (pool[0].id === localPlayerId && !window.devCheats?.cannotBeTagged) {
                     localRunner.isIt = true;
                     localRunner.itChangedAt = Date.now();
                     updateHud();
@@ -3244,6 +3794,7 @@
         }
 
         function becomeItFromRemoteTag() {
+            if (window.devCheats?.cannotBeTagged) return;
             if (localRunner.isIt) return;
             localRunner.isIt = true;
             localRunner.itChangedAt = Date.now();
@@ -3763,13 +4314,57 @@
             localRunner.shielding = false;
         });
 
-        function setBotCount(count, automatic = false) {
-            botCount = count;
+        function spawnSingleCpuBot(customClassKey = null) {
+            const nextIdx = cpuBots.length + 1;
+            const classKeys = Object.keys(FIGHTER_CLASSES || { vanguard: 1, ninja: 1, titan: 1, mage: 1 });
+            const chosenClass = (customClassKey && FIGHTER_CLASSES[customClassKey])
+                ? customClassKey
+                : classKeys[(nextIdx - 1) % classKeys.length];
+            const paletteIdx = (nextIdx * 2 + 1) % (PLAYER_PALETTES ? PLAYER_PALETTES.length : 10);
+
+            let spawnX = (localRunner?.x || 300) + ((Math.random() - 0.5) * 260);
+            let spawnY = Math.max(40, (localRunner?.y || 100) - 40);
+            let spawnIsoZ = 0;
+
+            if (arenaMap === 'isometric' && typeof findWalkableIsoSpawn === 'function' && typeof ISO_WORLD_SIZE !== 'undefined') {
+                const isoPt = findWalkableIsoSpawn(ISO_WORLD_SIZE * 0.5, ISO_WORLD_SIZE * 0.5, 220);
+                if (isoPt) {
+                    spawnX = isoPt.x;
+                    spawnY = isoPt.y;
+                    spawnIsoZ = isoPt.z || 0;
+                }
+            } else {
+                const maxW = (typeof worldWidth !== 'undefined' && arenaMap === 'world') ? worldWidth : (canvas?.width || 960);
+                spawnX = Math.max(40, Math.min(maxW - 60, spawnX));
+            }
+
+            const bot = createRunnerEntity(`cpu-${Date.now()}-${nextIdx}`, spawnX, spawnY, chosenClass, paletteIdx, false);
+            bot.isoZ = spawnIsoZ;
+            cpuBots.push(bot);
+            return bot;
+        }
+
+        function setBotCount(count, automatic = false, customClassKey = null) {
+            const targetCount = Math.max(0, Math.floor(Number(count) || 0));
+            while (cpuBots.length < targetCount) {
+                spawnSingleCpuBot(customClassKey);
+            }
+            if (cpuBots.length > targetCount) {
+                cpuBots.length = targetCount;
+            }
+            botCount = targetCount;
             if (!automatic) {
                 botUserManuallyToggled = true;
             }
-            botBtnText.textContent = `CPUs: ${botCount}`;
-            botIndicator.className = botCount > 0 ? 'w-2 h-2 rounded-full bg-[#1c5c43]' : 'w-2 h-2 rounded-full bg-gray-400';
+            if (typeof botBtnText !== 'undefined' && botBtnText) {
+                botBtnText.textContent = `CPUs: ${botCount}`;
+            }
+            if (typeof botIndicator !== 'undefined' && botIndicator) {
+                botIndicator.className = botCount > 0 ? 'w-2 h-2 rounded-full bg-[#1c5c43]' : 'w-2 h-2 rounded-full bg-gray-400';
+            }
+            if (typeof renderDevCpuManager === 'function') renderDevCpuManager();
+            if (typeof renderDevTeleportList === 'function') renderDevTeleportList();
+            if (typeof renderDevToyPlayersList === 'function') renderDevToyPlayersList();
             updateHud();
         }
 
@@ -4106,7 +4701,7 @@
             }
 
             if (r.grounded || r.coyoteTimer > 0) {
-                r.vy = jumpPower;
+                r.vy = jumpPower * (r.remoteMods?.jumpMult ?? 1.0);
                 r.grounded = false;
                 r.coyoteTimer = 0;
                 r.jumpBufferTimer = 0;
@@ -4953,9 +5548,20 @@
         }
 
         function stepIsometricRunner(r, dt, isBot = false) {
+            if (!r) return;
             if (!isoInitialized) initializeIsometricWorld();
+            if (!Number.isFinite(r.x) || !Number.isFinite(r.y)) {
+                r.x = localRunner?.x || (ISO_WORLD_WIDTH * 0.5);
+                r.y = localRunner?.y || (ISO_WORLD_HEIGHT * 0.5);
+                r.vx = 0;
+                r.vy = 0;
+                r.isoZ = 0;
+                r.isoVz = 0;
+            }
             const fc = FIGHTER_CLASSES[r.fighterClass] || FIGHTER_CLASSES.vanguard;
-            const speedMult = fc.speedMult || 1.0;
+            const isLocal = !isBot && r === localRunner;
+            const mods = r.remoteMods || {};
+            const speedMult = (fc.speedMult || 1.0) * (mods.speedMult ?? 1.0);
 
             let moveLeft = false;
             let moveRight = false;
@@ -5007,11 +5613,11 @@
             }
 
             if (wantJump && r.isoZ <= 0.1) {
-                r.isoVz = 340;
+                r.isoVz = 340 * (isLocal && window.devSliders ? window.devSliders.jumpHeightMult : 1.0) * (mods.jumpMult ?? 1.0);
                 r.grounded = false;
             }
 
-            r.isoVz -= 980 * dt;
+            r.isoVz -= 980 * (isLocal ? (fc.gravMult || 1.0) : 1.0) * (mods.gravMult ?? 1.0) * dt;
             r.isoZ += r.isoVz * dt;
             if (r.isoZ <= 0) {
                 r.isoZ = 0;
@@ -5263,6 +5869,10 @@
         }
         function isoRpgDamageEnemy(enemy, amount, sourceId=localPlayerId) {
             if (!enemy || enemy.dead || enemy.layer !== isoRpg.layer) return;
+            if (sourceId === localPlayerId) {
+                if (window.devCheats?.megaKnockback) amount *= 10;
+                if (window.devSliders) amount *= window.devSliders.damageMult;
+            }
             enemy.hp=Math.max(0,enemy.hp-amount); enemy.hit=0.18; enemy.lastHitBy=sourceId;
             if (enemy.hp<=0) {
                 enemy.dead=true; isoRpgDrop(enemy, sourceId);
@@ -7407,6 +8017,20 @@
 
         function takeSmashHit(r, attackerId, damage, launchAngle = -0.45, baseKb = 220) {
             if (!isBattleMode() || r.invulnTimer > 0) return;
+            if (r.id === localPlayerId && (window.devCheats?.noDamage || window.devCheats?.godInvuln)) return;
+            if (attackerId === localPlayerId) {
+                if (window.devCheats?.megaKnockback) {
+                    damage *= 10;
+                    baseKb *= 3.5;
+                }
+                if (window.devSliders) {
+                    damage *= window.devSliders.damageMult;
+                    baseKb *= window.devSliders.knockbackMult;
+                }
+            }
+            if (r === localRunner && window.devSliders) {
+                damage *= window.devSliders.damageTakenMult;
+            }
 
             const attacker = attackerId === localPlayerId
                 ? localRunner
@@ -7626,14 +8250,17 @@
             const itRunner = allParticipants.find(p => p.isIt);
             if (!itRunner) return;
 
+            const tagRadius = 16 * (window.devSliders?.tagRangeMult ?? 1.0);
+
             for (const other of allParticipants) {
                 if (other.id === itRunner.id) continue;
+                if (other.id === localPlayerId && window.devCheats?.cannotBeTagged) continue;
 
                 const dx = (itRunner.x + itRunner.w / 2) - (other.x + other.w / 2);
                 const dy = (itRunner.y + itRunner.h / 2) - (other.y + other.h / 2);
                 const dist = Math.hypot(dx, dy);
 
-                if (dist < 16) {
+                if (dist < tagRadius) {
                     const isLocalInvolved = (itRunner.id === localPlayerId || other.id === localPlayerId);
                     const isBotVsBot = (cpuBots.includes(itRunner) && cpuBots.includes(other));
                     if (!isLocalInvolved && !isBotVsBot) continue;
@@ -7679,6 +8306,13 @@
         }
 
         function updateBotAi(bot, target, dt) {
+            if (!bot) return { moveLeft: false, moveRight: false, holdUp: false, holdDown: false };
+            if (!Number.isFinite(bot.x) || !Number.isFinite(bot.y)) {
+                bot.x = (localRunner?.x || 240) + (Math.random() - 0.5) * 160;
+                bot.y = Math.max(40, (localRunner?.y || 80) - 30);
+                bot.vx = 0;
+                bot.vy = 0;
+            }
             if (bot.isDummy) {
                 if (bot.dummyResetTimer > 0) {
                     bot.dummyResetTimer -= dt;
@@ -7801,10 +8435,22 @@
         }
 
         function stepRunner(r, dt, isBot = false) {
+            if (!r) return;
+            if (!Number.isFinite(r.x) || !Number.isFinite(r.y)) {
+                r.x = 240;
+                r.y = 80;
+                r.vx = 0;
+                r.vy = 0;
+            }
             const fc = FIGHTER_CLASSES[r.fighterClass] || FIGHTER_CLASSES.vanguard;
-            const speedMult = fc.speedMult || 1.0;
-            const gravMult = fc.gravMult || 1.0;
-            const maxJumps = fc.maxJumps || 2;
+            const isLocal = !isBot && r === localRunner;
+            const mods = r.remoteMods || {};
+            const airRatio = (isLocal && !r.grounded && window.devSliders)
+                ? (window.devSliders.airSpeedMult / Math.max(0.05, window.devSliders.moveSpeedMult))
+                : 1.0;
+            const speedMult = (fc.speedMult || 1.0) * airRatio * (mods.speedMult ?? 1.0);
+            const gravMult = (fc.gravMult || 1.0) * (mods.gravMult ?? 1.0);
+            const maxJumps = Math.max(1, (fc.maxJumps || 2) + (mods.bonusJumps || 0));
 
             let moveLeft = false;
             let moveRight = false;
@@ -7812,8 +8458,11 @@
             let holdDown = false;
 
             if (!isBot) {
-                moveLeft = isActionDown('moveLeft') || padVirtualLeft;
-                moveRight = isActionDown('moveRight') || padVirtualRight;
+                const revCtrl = (window._prankTimers?.reverseControls || 0) > 0;
+                const rawLeft = isActionDown('moveLeft') || padVirtualLeft;
+                const rawRight = isActionDown('moveRight') || padVirtualRight;
+                moveLeft = revCtrl ? rawRight : rawLeft;
+                moveRight = revCtrl ? rawLeft : rawRight;
                 holdUp = isActionDown('jump') || padVirtualJumpHeld;
                 holdDown = isActionDown('moveDown') || padVirtualDown;
             } else {
@@ -7893,7 +8542,7 @@
 
             if (r.dashTimer > 0) {
                 r.dashTimer -= dt;
-                r.vx = r.dashDir * DASH_SPEED * speedMult;
+                r.vx = r.dashDir * DASH_SPEED * speedMult * (isLocal && window.devSliders ? window.devSliders.dashSpeedMult : 1.0);
                 r.vy = 0;
                 if (Math.random() < 0.75) {
                     afterimages.push({
@@ -8446,9 +9095,10 @@
         function loop(timestamp) {
             if (!gameActive) return;
 
+            try {
             const rawDt = (timestamp - lastFrameTime) / 1000;
             lastFrameTime = timestamp;
-            const dt = Math.min(0.033, Math.max(0.001, rawDt));
+            let dt = Math.min(0.033, Math.max(0.001, rawDt));
 
             if (hitstopTimer > 0) {
                 hitstopTimer -= dt;
@@ -8512,6 +9162,9 @@
             pollXboxController();
 
             if (hitstopTimer <= 0) {
+                const simDt = dt * (window.devSliders?.gameSpeedMult ?? 1.0);
+                applyDevCheatsPerFrame(simDt);
+                dt = simDt;
                 if (arenaMap === 'isometric') {
                     stepIsometricRunner(localRunner, dt, false);
                     updateIsoRpg(dt);
@@ -8591,9 +9244,1313 @@
                 publishLobbyPresence();
                 lobbyPulseTimer = 3.0;
             }
+            } catch (loopErr) {
+                console.warn('Recovered loop frame error:', loopErr);
+                try { ctx.restore(); } catch (_) {}
+            }
 
-            requestAnimationFrame(loop);
+            if (gameActive) {
+                requestAnimationFrame(loop);
+            }
         }
+
+        // ===== F8 DEV HACKER CONSOLE, ABILITY TOGGLES & VALUE SLIDERS =====
+        const devCheats = {
+            noDamage: false,
+            godInvuln: false,
+            infShield: false,
+            noHitstun: false,
+            infJumps: false,
+            infAirDash: false,
+            infHover: false,
+            zeroCooldowns: false,
+            superSpeed: false,
+            moonGravity: false,
+            megaKnockback: false,
+            rapidFire: false,
+            autoTag: false,
+            cannotBeTagged: false,
+            noTagFreeze: false,
+            instantRespawn: false,
+            alwaysParry: false,
+            magnetTargets: false,
+            sporadicColorGlitch: false,
+            wackyGoofyMode: false,
+            auraLaunchOthers: false,
+            auraFreezeOthers: false,
+            auraRainbowOthers: false,
+        };
+        window.devCheats = devCheats;
+
+        const devSliders = {
+            moveSpeedMult: 1.0,
+            airSpeedMult: 1.0,
+            jumpHeightMult: 1.0,
+            gravityMult: 1.0,
+            maxJumpsBonus: 0,
+            dashSpeedMult: 1.0,
+            tagRangeMult: 1.0,
+            gameSpeedMult: 1.0,
+            colorShiftRate: 6.0,
+            goofySpinSpeed: 6.0,
+            goofySquashIntensity: 0.45,
+            damageMult: 1.0,
+            knockbackMult: 1.0,
+            attackRateMult: 1.0,
+            projectileSpeedMult: 1.0,
+            damageTakenMult: 1.0,
+            shieldRegenMult: 1.0,
+            playerScale: 1.0,
+            selfDamagePercent: 0,
+        };
+        window.devSliders = devSliders;
+
+        const DEV_SLIDER_SECTIONS = [
+            {
+                title: 'Movement, Tag & World Sliders',
+                sliders: [
+                    { key: 'moveSpeedMult', name: 'Run & Ground Speed', min: 0.2, max: 4.0, step: 0.05, def: 1.0, unit: 'x' },
+                    { key: 'airSpeedMult', name: 'Air Drift & Mobility', min: 0.2, max: 4.0, step: 0.05, def: 1.0, unit: 'x' },
+                    { key: 'jumpHeightMult', name: 'Jump Height / Launch', min: 0.2, max: 3.5, step: 0.05, def: 1.0, unit: 'x' },
+                    { key: 'gravityMult', name: 'Gravity Scale', min: 0.05, max: 3.0, step: 0.05, def: 1.0, unit: 'x' },
+                    { key: 'maxJumpsBonus', name: 'Extra Mid-Air Jumps', min: 0, max: 20, step: 1, def: 0, unit: '+' },
+                    { key: 'dashSpeedMult', name: 'Dash & Dodge Impulse', min: 0.2, max: 4.0, step: 0.05, def: 1.0, unit: 'x' },
+                    { key: 'tagRangeMult', name: 'Tag Reach / Radius', min: 0.5, max: 6.0, step: 0.1, def: 1.0, unit: 'x' },
+                    { key: 'gameSpeedMult', name: 'Game Simulation Speed', min: 0.25, max: 3.0, step: 0.05, def: 1.0, unit: 'x' },
+                    { key: 'colorShiftRate', name: 'Color Glitch Speed', min: 1.0, max: 30.0, step: 0.5, def: 6.0, unit: 'x' },
+                    { key: 'goofySpinSpeed', name: 'Goofy Spin & Wobble Rate', min: 0.5, max: 25.0, step: 0.5, def: 6.0, unit: 'x' },
+                    { key: 'goofySquashIntensity', name: 'Goofy Squash & Stretch', min: 0.0, max: 1.2, step: 0.05, def: 0.45, unit: 'x' },
+                ],
+            },
+            {
+                title: 'Combat, Power & Scale Sliders',
+                sliders: [
+                    { key: 'damageMult', name: 'Outgoing Damage', min: 0.0, max: 10.0, step: 0.1, def: 1.0, unit: 'x' },
+                    { key: 'knockbackMult', name: 'Knockback Force', min: 0.0, max: 8.0, step: 0.1, def: 1.0, unit: 'x' },
+                    { key: 'attackRateMult', name: 'Cooldown Recovery Speed', min: 0.2, max: 10.0, step: 0.1, def: 1.0, unit: 'x' },
+                    { key: 'projectileSpeedMult', name: 'Projectile Velocity', min: 0.2, max: 5.0, step: 0.1, def: 1.0, unit: 'x' },
+                    { key: 'damageTakenMult', name: 'Incoming Damage Scale', min: 0.0, max: 5.0, step: 0.05, def: 1.0, unit: 'x' },
+                    { key: 'shieldRegenMult', name: 'Shield Regen Rate', min: 0.0, max: 10.0, step: 0.25, def: 1.0, unit: 'x' },
+                    { key: 'playerScale', name: 'Fighter Size Multiplier', min: 0.4, max: 2.5, step: 0.05, def: 1.0, unit: 'x' },
+                    { key: 'selfDamagePercent', name: 'Set Self Damage %', min: 0, max: 999, step: 5, def: 0, unit: '%' },
+                ],
+            },
+        ];
+
+        const DEV_CHEAT_SECTIONS = [
+            {
+                title: 'Tag Mode Overrides',
+                items: [
+                    { key: 'autoTag', name: 'Auto Tag Hunter', desc: 'Automatically homes onto & tags nearest runner' },
+                    { key: 'cannotBeTagged', name: 'Cannot Be Tagged', desc: 'Immunity to becoming IT in local & online Tag' },
+                    { key: 'noTagFreeze', name: 'Zero Tag Freeze Delay', desc: 'Removes post-tag stun/freeze cooldown' },
+                ],
+            },
+            {
+                title: 'Survival & Defense Toggles',
+                items: [
+                    { key: 'noDamage', name: 'No Damage (0% Lock)', desc: 'Locks damage at 0% & full RPG HP' },
+                    { key: 'godInvuln', name: 'God Invulnerability', desc: 'Permanent i-frames against all hits' },
+                    { key: 'infShield', name: 'Infinite Unbreakable Shield', desc: 'Shield HP never drains or breaks' },
+                    { key: 'alwaysParry', name: 'Auto Perfect Parry', desc: 'Permanent parry window while shielding' },
+                    { key: 'noHitstun', name: 'Zero Hitstun / Super Armor', desc: 'Never flinch or get stunned' },
+                    { key: 'instantRespawn', name: 'Instant Respawn / No Wait', desc: 'Skips respawn platform delay immediately' },
+                ],
+            },
+            {
+                title: 'Infinite Abilities & Movement Toggles',
+                items: [
+                    { key: 'infJumps', name: 'Infinite Jumps', desc: 'Unlimited mid-air jumps forever' },
+                    { key: 'infAirDash', name: 'Infinite Air Dashes', desc: 'Unlimited air dashes & zero dash CD' },
+                    { key: 'infHover', name: 'Infinite Hover Fuel', desc: 'Never run out of hover/flight fuel' },
+                    { key: 'zeroCooldowns', name: 'Zero Skill Cooldowns', desc: 'Instant attacks, specials & techniques' },
+                    { key: 'superSpeed', name: 'Overdrive Speed Boost', desc: '1.85x movement & burst acceleration' },
+                    { key: 'moonGravity', name: 'Low-G Moon Float', desc: 'Floaty vertical control in mid-air' },
+                ],
+            },
+            {
+                title: 'Offense & Chaos Toggles',
+                items: [
+                    { key: 'megaKnockback', name: '1-Hit Mega Knockback', desc: '10x damage & 3.5x launch power' },
+                    { key: 'rapidFire', name: 'Rapid-Fire Projectiles', desc: 'No cooldown on ranged/projectile moves' },
+                    { key: 'magnetTargets', name: 'Target Magnet Pull', desc: 'Gently pulls nearby bots/dummies toward you' },
+                    { key: 'sporadicColorGlitch', name: 'Sporadic Color Glitch', desc: 'Randomly scrambles body, scarf & hat colors' },
+                    { key: 'wackyGoofyMode', name: 'Crazy Goofy Mode', desc: 'Wild color shifts, spin, wobble, squash & confetti trails' },
+                    { key: 'auraLaunchOthers', name: 'Repulsor Bounce Aura', desc: 'Continuously launches nearby players & bots skyward' },
+                    { key: 'auraFreezeOthers', name: 'Stasis Field Aura', desc: 'Freezes & slows nearby players & bots around you' },
+                    { key: 'auraRainbowOthers', name: 'Disco Virus Aura', desc: 'Infects nearby players & bots with crazy spin & rainbow colors' },
+                ],
+            },
+        ];
+
+        let savedBaseStats = null;
+        let prevVyForJumpDetect = 0;
+
+        function formatSliderValue(meta, val) {
+            if (meta.unit === '+') return `+${Math.round(val)}`;
+            if (meta.unit === '%') return `${Math.round(val)}%`;
+            return `${Number(val).toFixed(2).replace(/\.00$/, '.0')}${meta.unit}`;
+        }
+
+        function syncCheatSideEffects() {
+            const fc = FIGHTER_CLASSES[localRunner.fighterClass] || FIGHTER_CLASSES.vanguard;
+            if (!savedBaseStats || savedBaseStats.classKey !== localRunner.fighterClass) {
+                savedBaseStats = {
+                    classKey: localRunner.fighterClass,
+                    maxJumps: fc.maxJumps,
+                    speedMult: fc.speedMult ?? 1.0,
+                    jumpMult: fc.jumpMult ?? 1.0,
+                    gravMult: fc.gravMult ?? 1.0,
+                    weight: fc.weight ?? 1.0,
+                    w: localRunner.w,
+                    h: localRunner.h,
+                };
+            }
+
+            if (devCheats.infJumps) {
+                fc.maxJumps = 999;
+                localRunner.jumpsLeft = 999;
+            } else {
+                fc.maxJumps = savedBaseStats.maxJumps + Math.round(devSliders.maxJumpsBonus);
+                localRunner.jumpsLeft = Math.min(localRunner.jumpsLeft, fc.maxJumps);
+            }
+
+            const speedBoost = devCheats.superSpeed ? 1.85 : 1.0;
+            const gravScale = devCheats.moonGravity ? 0.42 : 1.0;
+
+            fc.speedMult = savedBaseStats.speedMult * devSliders.moveSpeedMult * speedBoost;
+            fc.jumpMult = savedBaseStats.jumpMult * devSliders.jumpHeightMult;
+            fc.gravMult = savedBaseStats.gravMult * devSliders.gravityMult * gravScale;
+            fc.weight = savedBaseStats.weight / Math.max(0.05, devSliders.damageTakenMult);
+
+            localRunner.w = Math.round(savedBaseStats.w * devSliders.playerScale);
+            localRunner.h = Math.round(savedBaseStats.h * devSliders.playerScale);
+
+            if (typeof updateHud === 'function') updateHud();
+        }
+
+        function getRoomTeleportTargets() {
+            const targets = [];
+
+            remotePlayers.forEach((rp) => {
+                if (!rp || rp.id === localPlayerId) return;
+                targets.push({
+                    id: rp.id,
+                    name: rp.label || 'Player',
+                    type: rp.isIt ? 'PLAYER · IT' : 'PLAYER',
+                    entity: rp,
+                });
+            });
+
+            getActiveBots().forEach((bot, idx) => {
+                if (!bot || bot.id === localPlayerId) return;
+                const baseName = bot.isDummy ? `Dummy ${idx + 1}` : `CPU ${idx + 1}`;
+                const fcName = (FIGHTER_CLASSES[bot.fighterClass]?.name) || '';
+                targets.push({
+                    id: bot.id,
+                    name: fcName ? `${baseName} (${fcName})` : baseName,
+                    type: bot.isIt ? 'BOT · IT' : (bot.isDummy ? 'DUMMY' : 'BOT'),
+                    entity: bot,
+                });
+            });
+
+            return targets;
+        }
+
+        function teleportToTarget(target) {
+            if (!target || !target.entity) return;
+            const p = target.entity;
+
+            if (p.arenaMap && p.arenaMap !== arenaMap && typeof setArenaMap === 'function') {
+                setArenaMap(p.arenaMap, true);
+            }
+            if (arenaMap === 'isometric' && typeof isoRpg !== 'undefined' && Number.isFinite(p.isoRpgLayer)) {
+                isoRpg.layer = p.isoRpgLayer;
+            }
+
+            localRunner.x = p.x;
+            localRunner.y = Math.max(20, p.y - 6);
+            localRunner.vx = 0;
+            localRunner.vy = 0;
+            localRunner.grapple.active = false;
+            if (Number.isFinite(p.isoZ)) localRunner.isoZ = p.isoZ;
+
+            spawnShockwave(localRunner.x + localRunner.w / 2, localRunner.y + localRunner.h / 2, '#00ff66', 28);
+            spawnParticles(localRunner.x + localRunner.w / 2, localRunner.y + localRunner.h / 2, '#00ff66', 14);
+            showCanvasToast(`TELEPORTED TO ${target.name.toUpperCase()}`);
+            if (typeof pushLocalStateToNetwork === 'function') pushLocalStateToNetwork();
+        }
+
+        function renderDevTeleportList() {
+            const listEl = document.getElementById('hackerTeleportList');
+            if (!listEl) return;
+
+            const targets = getRoomTeleportTargets();
+            listEl.innerHTML = '';
+
+            if (targets.length === 0) {
+                const empty = document.createElement('div');
+                empty.style.cssText = 'font-size:10px;color:#4ade80;padding:4px 6px;opacity:0.8;';
+                empty.textContent = 'No other players or bots in this room.';
+                listEl.appendChild(empty);
+                return;
+            }
+
+            targets.forEach((t) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'hacker-tp-btn';
+                btn.innerHTML = `
+                    <span>Teleport to <b>${t.name}</b></span>
+                    <span class="hacker-tp-meta">[${t.type}]</span>
+                `;
+                btn.addEventListener('click', () => teleportToTarget(t));
+                listEl.appendChild(btn);
+            });
+        }
+
+        function broadcastToyPrankPacket(pkt) {
+            if (typeof publishWssMessage === 'function') publishWssMessage(pkt);
+            if (typeof broadcastToPeers === 'function') broadcastToPeers(pkt);
+            if (typeof localChannel !== 'undefined' && localChannel) localChannel.postMessage(pkt);
+        }
+
+        function ensureEntityMods(entity) {
+            if (!entity.remoteMods) {
+                entity.remoteMods = {
+                    speedMult: 1.0,
+                    jumpMult: 1.0,
+                    gravMult: 1.0,
+                    scaleMult: 1.0,
+                    bonusJumps: 0,
+                    baseW: entity.w || 16,
+                    baseH: entity.h || 20,
+                    effects: {},
+                };
+            }
+            return entity.remoteMods;
+        }
+
+        function applyTargetValuePatch(entity, values) {
+            if (!entity || !values) return;
+            const mods = ensureEntityMods(entity);
+            if (Number.isFinite(values.damage)) entity.damage = Math.max(0, values.damage);
+            if (Number.isFinite(values.shieldHp)) entity.shieldHp = Math.max(0, Math.min(100, values.shieldHp));
+            if (Number.isFinite(values.speedMult)) mods.speedMult = values.speedMult;
+            if (Number.isFinite(values.jumpMult)) mods.jumpMult = values.jumpMult;
+            if (Number.isFinite(values.gravMult)) mods.gravMult = values.gravMult;
+            if (Number.isFinite(values.scaleMult)) {
+                mods.scaleMult = values.scaleMult;
+                entity.w = Math.round(mods.baseW * values.scaleMult);
+                entity.h = Math.round(mods.baseH * values.scaleMult);
+            }
+            if (entity === localRunner && typeof updateHud === 'function') updateHud();
+        }
+
+        function applyTargetStatusEffect(entity, effectKey, duration = 10) {
+            if (!entity) return;
+            const mods = ensureEntityMods(entity);
+            const cx = entity.x + (entity.w || 16) / 2;
+            const cy = entity.y + (entity.h || 20) / 2;
+
+            if (effectKey === 'clear') {
+                mods.effects = {};
+                mods.speedMult = 1.0;
+                mods.jumpMult = 1.0;
+                mods.gravMult = 1.0;
+                mods.scaleMult = 1.0;
+                entity.w = mods.baseW;
+                entity.h = mods.baseH;
+                entity.rollSpinAngle = 0;
+                entity.tiltAngle = 0;
+                entity.hitstunTimer = 0;
+                if (entity === localRunner && window._prankTimers) {
+                    window._prankTimers = {};
+                }
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'CLEARED!', '#4ade80');
+                return;
+            }
+
+            mods.effects[effectKey] = duration;
+
+            if (effectKey === 'burn') {
+                if (typeof spawnParticles === 'function') spawnParticles(cx, cy, '#f97316', 14);
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'BURNING!', '#f97316');
+            } else if (effectKey === 'giant') {
+                applyTargetValuePatch(entity, { scaleMult: 2.2, jumpMult: 1.25 });
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'GIANT!', '#a855f7');
+            } else if (effectKey === 'tiny') {
+                applyTargetValuePatch(entity, { scaleMult: 0.45, speedMult: 1.55 });
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'TINY!', '#38bdf8');
+            } else if (effectKey === 'moon') {
+                applyTargetValuePatch(entity, { gravMult: 0.3, jumpMult: 1.45 });
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'MOON FLOAT!', '#e0e7ff');
+            } else if (effectKey === 'snail') {
+                applyTargetValuePatch(entity, { speedMult: 0.25, jumpMult: 0.5 });
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'SNAIL SLOW!', '#94a3b8');
+            } else if (effectKey === 'disco') {
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'DISCO CURSE!', '#f472b6');
+            } else if (effectKey === 'ice') {
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'SLIPPERY ICE!', '#67e8f9');
+            } else if (effectKey === 'invert') {
+                if (entity === localRunner) {
+                    window._prankTimers = window._prankTimers || {};
+                    window._prankTimers.reverseControls = duration;
+                }
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'INVERTED!', '#facc15');
+            }
+        }
+
+        function tickEntityRemoteEffects(entity, dt) {
+            if (!entity || !entity.remoteMods || !entity.remoteMods.effects) return;
+            const fx = entity.remoteMods.effects;
+            const cx = entity.x + (entity.w || 16) / 2;
+            const cy = entity.y + (entity.h || 20) / 2;
+
+            for (const key of Object.keys(fx)) {
+                fx[key] -= dt;
+                if (fx[key] <= 0) {
+                    delete fx[key];
+                    if (key === 'giant' || key === 'tiny') applyTargetValuePatch(entity, { scaleMult: 1.0, speedMult: 1.0, jumpMult: 1.0 });
+                    if (key === 'moon') applyTargetValuePatch(entity, { gravMult: 1.0, jumpMult: 1.0 });
+                    if (key === 'snail') applyTargetValuePatch(entity, { speedMult: 1.0, jumpMult: 1.0 });
+                    if (key === 'disco') { entity.rollSpinAngle = 0; entity.tiltAngle = 0; }
+                    continue;
+                }
+
+                if (key === 'burn') {
+                    entity.damage = (entity.damage || 0) + 14 * dt;
+                    if (Math.random() < 0.35 && typeof spawnParticles === 'function') {
+                        spawnParticles(cx, cy, Math.random() < 0.5 ? '#f97316' : '#facc15', 1);
+                    }
+                    if (entity === localRunner && typeof updateHud === 'function') updateHud();
+                } else if (key === 'disco') {
+                    const h = Math.floor((Date.now() * 0.55) % 360);
+                    entity.bodyColor = `hsl(${h}, 95%, 56%)`;
+                    entity.scarfColor = `hsl(${(h + 120) % 360}, 95%, 56%)`;
+                    entity.hatColor = `hsl(${(h + 240) % 360}, 95%, 56%)`;
+                    entity.rollSpinAngle = (entity.rollSpinAngle || 0) + 16 * dt;
+                    entity.tiltAngle = Math.sin(Date.now() * 0.02) * 0.65;
+                } else if (key === 'ice') {
+                    entity.vx *= 1.035;
+                    if (Math.random() < 0.25 && typeof spawnParticles === 'function') {
+                        spawnParticles(cx, entity.y + (entity.h || 20), '#bae6fd', 1);
+                    }
+                }
+            }
+        }
+
+        function applyLocalEntityPrankEffect(entity, action, senderName = 'Admin') {
+            if (!entity) return;
+            const cx = entity.x + (entity.w || 16) / 2;
+            const cy = entity.y + (entity.h || 20) / 2;
+
+            if (action === 'yeet') {
+                entity.vx = (Math.random() - 0.5) * 1400;
+                entity.vy = -980;
+                entity.grounded = false;
+                if (typeof entity.isoVz === 'number') entity.isoVz = 760;
+                if (typeof spawnShockwave === 'function') spawnShockwave(cx, cy, '#f97316', 44);
+                if (typeof spawnParticles === 'function') spawnParticles(cx, cy, '#fb923c', 18);
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'YEETED!', '#f97316');
+            } else if (action === 'swap') {
+                const oldX = localRunner.x;
+                const oldY = localRunner.y;
+                const oldZ = localRunner.isoZ || 0;
+                localRunner.x = entity.x;
+                localRunner.y = entity.y;
+                localRunner.isoZ = entity.isoZ || 0;
+                entity.x = oldX;
+                entity.y = oldY;
+                if (typeof entity.isoZ === 'number') entity.isoZ = oldZ;
+                if (typeof spawnShockwave === 'function') spawnShockwave(cx, cy, '#a855f7', 36);
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'SWAPPED!', '#c084fc');
+            } else if (action === 'pull') {
+                entity.x = localRunner.x + (localRunner.facing || 1) * 28;
+                entity.y = localRunner.y - 6;
+                entity.vx = 0;
+                entity.vy = 0;
+                if (typeof entity.isoZ === 'number') entity.isoZ = localRunner.isoZ || 0;
+                if (typeof spawnShockwave === 'function') spawnShockwave(entity.x + 8, entity.y + 8, '#38bdf8', 32);
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(entity.x + 8, entity.y - 14, 'YOINK!', '#38bdf8');
+            } else if (action === 'freeze') {
+                entity.vx = 0;
+                entity.vy = 0;
+                entity.hitstunTimer = 4.0;
+                if (typeof spawnShockwave === 'function') spawnShockwave(cx, cy, '#67e8f9', 38);
+                if (typeof spawnParticles === 'function') spawnParticles(cx, cy, '#a5f3fc', 16);
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'FROZEN!', '#67e8f9');
+            } else if (action === 'spin') {
+                entity.rollSpinAngle = (entity.rollSpinAngle || 0) + Math.PI * 12;
+                entity.tiltAngle = 0.85;
+                entity.scaleX = 1.65;
+                entity.scaleY = 0.55;
+                const randHex = () => '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
+                entity.bodyColor = randHex();
+                entity.scarfColor = randHex();
+                entity.hatColor = randHex();
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'DIZZY!', '#facc15');
+            } else if (action === 'bonk') {
+                entity.damage = (entity.damage || 0) + 75;
+                entity.scaleX = 1.8;
+                entity.scaleY = 0.42;
+                entity.vy = -420;
+                if (typeof spawnShockwave === 'function') spawnShockwave(cx, cy, '#ef4444', 36);
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, '+75% BONK!', '#ef4444');
+            } else if (action === 'forceIt') {
+                [localRunner, ...getActiveBots(), ...remotePlayers.values()].forEach((p) => { if (p) p.isIt = false; });
+                entity.isIt = true;
+                entity.itChangedAt = Date.now();
+                if (typeof updateHud === 'function') updateHud();
+                if (typeof addFloatingCallout === 'function') addFloatingCallout(cx, entity.y - 14, 'YOU ARE IT!', '#f59e0b');
+            }
+        }
+
+        function applyIncomingToyPrank(msg) {
+            if (!msg || !msg.action) return;
+            window._prankTimers = window._prankTimers || {};
+            const sender = msg.senderName || 'Someone';
+
+            if (msg.action === 'setValues' && msg.values) {
+                applyTargetValuePatch(localRunner, msg.values);
+                showCanvasToast(`${sender} modified your fighter stats!`);
+            } else if (msg.action === 'addEffect' && msg.effectKey) {
+                applyTargetStatusEffect(localRunner, msg.effectKey, msg.duration || 10);
+                showCanvasToast(`${sender} applied [${msg.effectKey.toUpperCase()}] to you!`);
+            } else if (msg.action === 'yeet') {
+                localRunner.vx = (Math.random() - 0.5) * 1400;
+                localRunner.vy = -980;
+                localRunner.grounded = false;
+                localRunner.isoVz = 760;
+                showCanvasToast(`${sender} YEETED you!`);
+            } else if (msg.action === 'swap' && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+                localRunner.x = msg.x;
+                localRunner.y = msg.y;
+                if (Number.isFinite(msg.isoZ)) localRunner.isoZ = msg.isoZ;
+                localRunner.vx = 0;
+                localRunner.vy = 0;
+                showCanvasToast(`${sender} swapped positions with you!`);
+            } else if (msg.action === 'pull' && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+                localRunner.x = msg.x;
+                localRunner.y = msg.y;
+                if (Number.isFinite(msg.isoZ)) localRunner.isoZ = msg.isoZ;
+                localRunner.vx = 0;
+                localRunner.vy = 0;
+                showCanvasToast(`${sender} yoinked you!`);
+            } else if (msg.action === 'freeze') {
+                window._prankTimers.freeze = 4.0;
+                localRunner.vx = 0;
+                localRunner.vy = 0;
+                localRunner.hitstunTimer = 4.0;
+                showCanvasToast(`${sender} froze you for 4s!`);
+            } else if (msg.action === 'spin') {
+                window._prankTimers.spin = 5.0;
+                window._prankTimers.reverseControls = 5.0;
+                showCanvasToast(`${sender} scrambled your controls & spin!`);
+            } else if (msg.action === 'bonk') {
+                localRunner.damage = (localRunner.damage || 0) + 75;
+                localRunner.scaleX = 1.8;
+                localRunner.scaleY = 0.42;
+                localRunner.vy = -420;
+                if (typeof updateHud === 'function') updateHud();
+                showCanvasToast(`${sender} bonked you (+75%)!`);
+            } else if (msg.action === 'forceIt') {
+                if (typeof becomeItFromRemoteTag === 'function') becomeItFromRemoteTag();
+                showCanvasToast(`${sender} made you IT!`);
+            }
+            if (typeof pushLocalStateToNetwork === 'function') pushLocalStateToNetwork();
+        }
+
+        function triggerTargetValueChange(target, values) {
+            const senderName = typeof getEffectivePlayerName === 'function' ? getEffectivePlayerName() : 'Player';
+            const targets = target === 'ALL' ? getRoomTeleportTargets() : [target];
+            targets.forEach((t) => {
+                if (!t || !t.entity) return;
+                applyTargetValuePatch(t.entity, values);
+                broadcastToyPrankPacket({
+                    type: 'toy-prank',
+                    room: currentRoom,
+                    senderId: localPlayerId,
+                    senderName,
+                    targetId: t.id,
+                    action: 'setValues',
+                    values,
+                    updatedAt: Date.now(),
+                });
+            });
+        }
+
+        function triggerTargetEffect(target, effectKey, duration = 10) {
+            const senderName = typeof getEffectivePlayerName === 'function' ? getEffectivePlayerName() : 'Player';
+            const targets = target === 'ALL' ? getRoomTeleportTargets() : [target];
+            if (targets.length === 0) {
+                showCanvasToast('No other players or bots in the room!');
+                return;
+            }
+            targets.forEach((t) => {
+                if (!t || !t.entity) return;
+                applyTargetStatusEffect(t.entity, effectKey, duration);
+                broadcastToyPrankPacket({
+                    type: 'toy-prank',
+                    room: currentRoom,
+                    senderId: localPlayerId,
+                    senderName,
+                    targetId: t.id,
+                    action: 'addEffect',
+                    effectKey,
+                    duration,
+                    updatedAt: Date.now(),
+                });
+            });
+            const labelName = target === 'ALL' ? 'EVERYONE' : target.name.toUpperCase();
+            showCanvasToast(`EFFECT [${effectKey.toUpperCase()}] -> ${labelName}`);
+        }
+
+        function triggerToyPrank(target, action) {
+            const senderName = typeof getEffectivePlayerName === 'function' ? getEffectivePlayerName() : 'Player';
+            const targets = target === 'ALL' ? getRoomTeleportTargets() : [target];
+
+            if (targets.length === 0) {
+                showCanvasToast('No other players or bots in the room!');
+                return;
+            }
+
+            targets.forEach((t) => {
+                if (!t || !t.entity) return;
+                const origLocalX = localRunner.x;
+                const origLocalY = localRunner.y;
+                const origLocalZ = localRunner.isoZ || 0;
+
+                applyLocalEntityPrankEffect(t.entity, action, senderName);
+
+                const pkt = {
+                    type: 'toy-prank',
+                    room: currentRoom,
+                    senderId: localPlayerId,
+                    senderName,
+                    targetId: t.id,
+                    action,
+                    x: action === 'swap' ? origLocalX : (localRunner.x + (localRunner.facing || 1) * 28),
+                    y: action === 'swap' ? origLocalY : (localRunner.y - 6),
+                    isoZ: action === 'swap' ? origLocalZ : (localRunner.isoZ || 0),
+                    updatedAt: Date.now(),
+                };
+                broadcastToyPrankPacket(pkt);
+            });
+
+            if (action === 'forceIt') {
+                const pkt = {
+                    type: 'tagged',
+                    room: currentRoom,
+                    attackerId: localPlayerId,
+                    targetId: targets[0].id,
+                    updatedAt: Date.now(),
+                };
+                broadcastToyPrankPacket(pkt);
+            }
+
+            const labelName = target === 'ALL' ? 'EVERYONE IN ROOM' : target.name.toUpperCase();
+            showCanvasToast(`PRANK [${action.toUpperCase()}] -> ${labelName}`);
+            if (typeof pushLocalStateToNetwork === 'function') pushLocalStateToNetwork();
+        }
+
+        function buildTargetControlCard(targetObj, isAll = false) {
+            const card = document.createElement('div');
+            card.className = 'hacker-prank-card';
+            const ent = isAll ? null : targetObj.entity;
+            const mods = ent ? ensureEntityMods(ent) : { speedMult: 1.0, jumpMult: 1.0, gravMult: 1.0, scaleMult: 1.0 };
+            const curDmg = ent ? Math.round(ent.damage || 0) : 0;
+            const curShield = ent ? Math.round(ent.shieldHp ?? 100) : 100;
+
+            card.innerHTML = `
+                <div class="hacker-prank-header">
+                    <span><b>${isAll ? 'ALL PLAYERS & BOTS' : targetObj.name}</b></span>
+                    <span class="hacker-tp-meta">[${isAll ? 'ROOM WIDE' : targetObj.type}]</span>
+                </div>
+                <div class="hacker-prank-grid">
+                    <button type="button" class="hacker-mini-btn" data-act="yeet">Yeet</button>
+                    <button type="button" class="hacker-mini-btn" data-act="swap">${isAll ? 'Swap Rand' : 'Swap'}</button>
+                    <button type="button" class="hacker-mini-btn" data-act="pull">Yoink</button>
+                    <button type="button" class="hacker-mini-btn" data-act="freeze">Freeze</button>
+                    <button type="button" class="hacker-mini-btn" data-act="spin">Dizzy</button>
+                    <button type="button" class="hacker-mini-btn" data-act="${isAll ? 'bonk' : 'forceIt'}">${isAll ? 'Bonk +75%' : 'Make IT'}</button>
+                </div>
+                <div class="hacker-val-grid">
+                    <label class="hacker-val-item">
+                        <span class="hacker-val-item-top"><span>Damage %</span><span class="v-readout">${curDmg}%</span></span>
+                        <input type="range" data-vkey="damage" min="0" max="999" step="5" value="${curDmg}">
+                    </label>
+                    <label class="hacker-val-item">
+                        <span class="hacker-val-item-top"><span>Speed</span><span class="v-readout">${mods.speedMult.toFixed(2)}x</span></span>
+                        <input type="range" data-vkey="speedMult" min="0.1" max="4.0" step="0.05" value="${mods.speedMult}">
+                    </label>
+                    <label class="hacker-val-item">
+                        <span class="hacker-val-item-top"><span>Jump</span><span class="v-readout">${mods.jumpMult.toFixed(2)}x</span></span>
+                        <input type="range" data-vkey="jumpMult" min="0.2" max="3.5" step="0.05" value="${mods.jumpMult}">
+                    </label>
+                    <label class="hacker-val-item">
+                        <span class="hacker-val-item-top"><span>Size Scale</span><span class="v-readout">${mods.scaleMult.toFixed(2)}x</span></span>
+                        <input type="range" data-vkey="scaleMult" min="0.35" max="2.5" step="0.05" value="${mods.scaleMult}">
+                    </label>
+                    <label class="hacker-val-item">
+                        <span class="hacker-val-item-top"><span>Gravity</span><span class="v-readout">${mods.gravMult.toFixed(2)}x</span></span>
+                        <input type="range" data-vkey="gravMult" min="0.1" max="3.0" step="0.05" value="${mods.gravMult}">
+                    </label>
+                    <label class="hacker-val-item">
+                        <span class="hacker-val-item-top"><span>Shield HP</span><span class="v-readout">${curShield}</span></span>
+                        <input type="range" data-vkey="shieldHp" min="0" max="100" step="5" value="${curShield}">
+                    </label>
+                </div>
+                <div class="hacker-fx-row">
+                    <button type="button" class="hacker-fx-chip" data-fx="burn">Burn</button>
+                    <button type="button" class="hacker-fx-chip" data-fx="giant">Giant</button>
+                    <button type="button" class="hacker-fx-chip" data-fx="tiny">Tiny</button>
+                    <button type="button" class="hacker-fx-chip" data-fx="moon">Moon</button>
+                    <button type="button" class="hacker-fx-chip" data-fx="snail">Snail</button>
+                    <button type="button" class="hacker-fx-chip" data-fx="disco">Disco</button>
+                    <button type="button" class="hacker-fx-chip" data-fx="ice">Ice</button>
+                    <button type="button" class="hacker-fx-chip" data-fx="invert">Invert</button>
+                    <button type="button" class="hacker-fx-chip" data-fx="clear">Clear</button>
+                </div>
+            `;
+
+            card.querySelectorAll('.hacker-mini-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const act = btn.dataset.act;
+                    if (isAll && act === 'swap') {
+                        const liveTargets = getRoomTeleportTargets();
+                        const pick = liveTargets[Math.floor(Math.random() * liveTargets.length)];
+                        if (pick) triggerToyPrank(pick, 'swap');
+                    } else {
+                        triggerToyPrank(isAll ? 'ALL' : targetObj, act);
+                    }
+                });
+            });
+
+            card.querySelectorAll('input[type="range"]').forEach((slider) => {
+                slider.addEventListener('input', (e) => {
+                    const key = slider.dataset.vkey;
+                    const val = parseFloat(e.target.value);
+                    const readout = slider.closest('.hacker-val-item').querySelector('.v-readout');
+                    if (key === 'damage') readout.textContent = `${Math.round(val)}%`;
+                    else if (key === 'shieldHp') readout.textContent = `${Math.round(val)}`;
+                    else readout.textContent = `${val.toFixed(2)}x`;
+
+                    triggerTargetValueChange(isAll ? 'ALL' : targetObj, { [key]: val });
+                });
+            });
+
+            card.querySelectorAll('.hacker-fx-chip').forEach((chip) => {
+                chip.addEventListener('click', () => {
+                    triggerTargetEffect(isAll ? 'ALL' : targetObj, chip.dataset.fx, 10);
+                });
+            });
+
+            return card;
+        }
+
+        function renderDevToyPlayersList() {
+            const listEl = document.getElementById('hackerToyPlayersList');
+            if (!listEl) return;
+
+            const targets = getRoomTeleportTargets();
+            listEl.innerHTML = '';
+
+            listEl.appendChild(buildTargetControlCard(null, true));
+
+            if (targets.length === 0) {
+                const empty = document.createElement('div');
+                empty.style.cssText = 'font-size:10px;color:#4ade80;padding:4px 6px;opacity:0.8;';
+                empty.textContent = 'No individual players or bots in this room yet.';
+                listEl.appendChild(empty);
+                return;
+            }
+
+            targets.forEach((t) => {
+                listEl.appendChild(buildTargetControlCard(t, false));
+            });
+        }
+
+        function removeSpecificCpuBot(botId) {
+            const idx = cpuBots.findIndex((b) => b && b.id === botId);
+            if (idx === -1) return;
+            cpuBots.splice(idx, 1);
+            botCount = cpuBots.length;
+            botUserManuallyToggled = true;
+            if (typeof botBtnText !== 'undefined' && botBtnText) botBtnText.textContent = `CPUs: ${botCount}`;
+            if (typeof botIndicator !== 'undefined' && botIndicator) {
+                botIndicator.className = botCount > 0 ? 'w-2 h-2 rounded-full bg-[#1c5c43]' : 'w-2 h-2 rounded-full bg-gray-400';
+            }
+            renderDevCpuManager();
+            if (typeof renderDevTeleportList === 'function') renderDevTeleportList();
+            if (typeof renderDevToyPlayersList === 'function') renderDevToyPlayersList();
+            updateHud();
+        }
+
+        function renderDevCpuManager() {
+            const container = document.getElementById('hackerCpuManager');
+            if (!container) return;
+
+            const classKeys = Object.keys(FIGHTER_CLASSES || { vanguard: 1, ninja: 1, titan: 1, mage: 1 });
+            const selectedClass = window._devCpuSelectedClass || 'random';
+
+            container.innerHTML = `
+                <div class="hacker-cpu-bar">
+                    <div class="hacker-prank-header">
+                        <span><b>ACTIVE CPUs: ${botCount}</b></span>
+                        <span class="hacker-tp-meta">${arenaMap === 'training' && matchMode === 'battle' ? '[TRAINING DUMMIES ACTIVE]' : '[UNLIMITED SPAWNER]'}</span>
+                    </div>
+                    <div class="hacker-cpu-row">
+                        <button type="button" class="hacker-mini-btn" id="cpuSub1">-1</button>
+                        <button type="button" class="hacker-mini-btn" id="cpuAdd1">+1</button>
+                        <button type="button" class="hacker-mini-btn" id="cpuAdd5">+5</button>
+                        <button type="button" class="hacker-mini-btn" id="cpuAdd10">+10</button>
+                        <button type="button" class="hacker-mini-btn" id="cpuClearAll" style="border-color:rgba(239,68,68,0.5);color:#fca5a5;">Clear All</button>
+                    </div>
+                    <div class="hacker-cpu-row">
+                        <select class="hacker-cpu-select" id="cpuClassSelect" title="Fighter class for newly added CPUs">
+                            <option value="random"${selectedClass === 'random' ? ' selected' : ''}>Class: Random Mix</option>
+                            ${classKeys.map(k => `<option value="${k}"${selectedClass === k ? ' selected' : ''}>Class: ${(FIGHTER_CLASSES[k]?.name || k)}</option>`).join('')}
+                        </select>
+                        <input type="number" class="hacker-cpu-input" id="cpuExactInput" min="0" max="200" value="${botCount}" title="Exact CPU count">
+                        <button type="button" class="hacker-mini-btn" id="cpuSetExactBtn">Set Count</button>
+                    </div>
+                    <div class="hacker-cpu-chip-list" id="cpuChipList"></div>
+                </div>
+            `;
+
+            const classSel = container.querySelector('#cpuClassSelect');
+            classSel.addEventListener('change', () => {
+                window._devCpuSelectedClass = classSel.value;
+            });
+
+            const getChosenClass = () => (classSel.value === 'random' ? null : classSel.value);
+
+            container.querySelector('#cpuSub1').addEventListener('click', () => {
+                setBotCount(Math.max(0, botCount - 1), false, getChosenClass());
+            });
+            container.querySelector('#cpuAdd1').addEventListener('click', () => {
+                setBotCount(botCount + 1, false, getChosenClass());
+            });
+            container.querySelector('#cpuAdd5').addEventListener('click', () => {
+                setBotCount(botCount + 5, false, getChosenClass());
+            });
+            container.querySelector('#cpuAdd10').addEventListener('click', () => {
+                setBotCount(botCount + 10, false, getChosenClass());
+            });
+            container.querySelector('#cpuClearAll').addEventListener('click', () => {
+                setBotCount(0, false);
+                showCanvasToast('ALL CPUs REMOVED');
+            });
+
+            const exactInput = container.querySelector('#cpuExactInput');
+            const applyExact = () => {
+                const val = Math.max(0, parseInt(exactInput.value, 10) || 0);
+                setBotCount(val, false, getChosenClass());
+                showCanvasToast(`CPU COUNT SET TO ${val}`);
+            };
+            container.querySelector('#cpuSetExactBtn').addEventListener('click', applyExact);
+            exactInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') applyExact();
+            });
+
+            const chipList = container.querySelector('#cpuChipList');
+            if (cpuBots.length === 0) {
+                chipList.innerHTML = '<span style="font-size:9.5px;color:#4ade80;opacity:0.75;">0 CPUs spawned. Click +1, +5, or Set Count above.</span>';
+            } else {
+                cpuBots.forEach((bot, i) => {
+                    const chip = document.createElement('span');
+                    chip.className = 'hacker-cpu-chip';
+                    const clsName = FIGHTER_CLASSES[bot.fighterClass]?.name || bot.fighterClass;
+                    chip.innerHTML = `<span>CPU ${i + 1} (${clsName})</span><button type="button" class="hacker-cpu-del" title="Remove CPU ${i + 1}">X</button>`;
+                    chip.querySelector('.hacker-cpu-del').addEventListener('click', () => removeSpecificCpuBot(bot.id));
+                    chipList.appendChild(chip);
+                });
+            }
+        }
+
+        function initDevHackerMenu() {
+            if (document.getElementById('devHackerOverlay')) return;
+
+            const overlay = document.createElement('div');
+            overlay.id = 'devHackerOverlay';
+            overlay.innerHTML = `
+                <div class="hacker-header" id="hackerDragHandle">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <span class="hacker-title">&gt;_ DEV_OVERRIDE.EXE</span>
+                        <span class="hacker-badge">ROOT + SLIDERS</span>
+                    </div>
+                    <button class="hacker-close" id="hackerCloseBtn" title="Close (Ctrl+Alt+F8)">[X]</button>
+                </div>
+                <div class="hacker-actions">
+                    <button class="hacker-action-btn" id="hackEnableAll">[ ENABLE ALL ]</button>
+                    <button class="hacker-action-btn" id="hackDisableAll">[ RESET ALL ]</button>
+                    <button class="hacker-action-btn" id="hackHealSelf">[ 0% SELF / HEAL ]</button>
+                    <button class="hacker-action-btn" id="hackMaxFoes">[ +999% TARGETS ]</button>
+                </div>
+                <div class="hacker-body" id="hackerBody"></div>
+                <div class="hacker-footer">
+                    <span>HOTKEY: [CTRL+ALT+F8] TOGGLE MENU</span>
+                    <span id="hackerActiveCount">ACTIVE: 0</span>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+
+            const body = overlay.querySelector('#hackerBody');
+
+            const cpuLabel = document.createElement('div');
+            cpuLabel.className = 'hacker-section-label';
+            cpuLabel.textContent = '// CPU Spawner & Bot Manager (Add / Remove Any Amount)';
+            body.appendChild(cpuLabel);
+
+            const cpuMgr = document.createElement('div');
+            cpuMgr.id = 'hackerCpuManager';
+            body.appendChild(cpuMgr);
+
+            const tpLabel = document.createElement('div');
+            tpLabel.className = 'hacker-section-label';
+            tpLabel.textContent = '// Teleport to Player in Room';
+            body.appendChild(tpLabel);
+
+            const tpList = document.createElement('div');
+            tpList.className = 'hacker-tp-list';
+            tpList.id = 'hackerTeleportList';
+            body.appendChild(tpList);
+
+            const toyLabel = document.createElement('div');
+            toyLabel.className = 'hacker-section-label';
+            toyLabel.textContent = '// Toy With Players (Pranks & Troll Actions)';
+            body.appendChild(toyLabel);
+
+            const toyList = document.createElement('div');
+            toyList.className = 'hacker-tp-list';
+            toyList.id = 'hackerToyPlayersList';
+            body.appendChild(toyList);
+
+            DEV_SLIDER_SECTIONS.forEach((sec) => {
+                const label = document.createElement('div');
+                label.className = 'hacker-section-label';
+                label.textContent = `// ${sec.title}`;
+                body.appendChild(label);
+
+                sec.sliders.forEach((s) => {
+                    const row = document.createElement('div');
+                    row.className = 'hacker-slider-row';
+                    row.dataset.sliderKey = s.key;
+                    row.innerHTML = `
+                        <div class="hacker-slider-top">
+                            <span class="hacker-slider-name">${s.name}</span>
+                            <div class="hacker-slider-val-group">
+                                <span class="hacker-slider-val">${formatSliderValue(s, devSliders[s.key])}</span>
+                                <button class="hacker-slider-reset" type="button" title="Reset to default">RST</button>
+                            </div>
+                        </div>
+                        <input class="hacker-range" type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${devSliders[s.key]}" />
+                    `;
+                    const input = row.querySelector('input');
+                    const resetBtn = row.querySelector('.hacker-slider-reset');
+
+                    input.addEventListener('input', () => {
+                        const val = parseFloat(input.value);
+                        devSliders[s.key] = val;
+                        if (s.key === 'selfDamagePercent') {
+                            localRunner.damage = val;
+                        }
+                        syncCheatSideEffects();
+                        refreshDevHackerUI();
+                    });
+
+                    resetBtn.addEventListener('click', () => {
+                        devSliders[s.key] = s.def;
+                        input.value = s.def;
+                        if (s.key === 'selfDamagePercent') {
+                            localRunner.damage = 0;
+                        }
+                        syncCheatSideEffects();
+                        refreshDevHackerUI();
+                    });
+
+                    body.appendChild(row);
+                });
+            });
+
+            DEV_CHEAT_SECTIONS.forEach((sec) => {
+                const label = document.createElement('div');
+                label.className = 'hacker-section-label';
+                label.textContent = `// ${sec.title}`;
+                body.appendChild(label);
+
+                sec.items.forEach((item) => {
+                    const row = document.createElement('div');
+                    row.className = 'hacker-toggle-row';
+                    row.dataset.cheatKey = item.key;
+                    row.innerHTML = `
+                        <div class="hacker-toggle-info">
+                            <span class="hacker-toggle-name">${item.name}</span>
+                            <span class="hacker-toggle-desc">${item.desc}</span>
+                        </div>
+                        <span class="hacker-pill">OFF</span>
+                    `;
+                    row.addEventListener('click', () => {
+                        devCheats[item.key] = !devCheats[item.key];
+                        refreshDevHackerUI();
+                        syncCheatSideEffects();
+                        showCanvasToast(`${item.name}: ${devCheats[item.key] ? 'ON' : 'OFF'}`);
+                    });
+                    body.appendChild(row);
+                });
+            });
+
+            overlay.querySelector('#hackerCloseBtn').addEventListener('click', () => toggleDevHackerMenu(false));
+
+            overlay.querySelector('#hackEnableAll').addEventListener('click', () => {
+                Object.keys(devCheats).forEach((k) => { devCheats[k] = true; });
+                refreshDevHackerUI();
+                syncCheatSideEffects();
+                spawnShockwave(localRunner.x + localRunner.w / 2, localRunner.y + localRunner.h / 2, '#00ff66', 40);
+                showCanvasToast('ALL DEV OVERRIDES ENABLED');
+            });
+
+            overlay.querySelector('#hackDisableAll').addEventListener('click', () => {
+                Object.keys(devCheats).forEach((k) => { devCheats[k] = false; });
+                DEV_SLIDER_SECTIONS.forEach((sec) => {
+                    sec.sliders.forEach((s) => { devSliders[s.key] = s.def; });
+                });
+                refreshDevHackerUI();
+                syncCheatSideEffects();
+                showCanvasToast('ALL TOGGLES & SLIDERS RESET');
+            });
+
+            overlay.querySelector('#hackHealSelf').addEventListener('click', () => {
+                localRunner.damage = 0;
+                devSliders.selfDamagePercent = 0;
+                localRunner.hitstunTimer = 0;
+                localRunner.shieldHp = 100;
+                if (typeof isoRpg !== 'undefined') isoRpg.hp = isoRpg.maxHp;
+                refreshDevHackerUI();
+                if (typeof updateHud === 'function') updateHud();
+                spawnParticles(localRunner.x + localRunner.w / 2, localRunner.y + localRunner.h / 2, '#00ff66', 20);
+                showCanvasToast('HP RESTORED / DAMAGE 0%');
+            });
+
+            overlay.querySelector('#hackMaxFoes').addEventListener('click', () => {
+                [...cpuBots, ...trainingDummies, ...remotePlayers.values()].forEach((r) => {
+                    if (r && r.id !== localPlayerId) r.damage = 999;
+                });
+                if (typeof updateHud === 'function') updateHud();
+                showCanvasToast('ALL OPPONENTS SET TO 999%');
+            });
+
+            const handle = overlay.querySelector('#hackerDragHandle');
+            let dragging = false, offsetX = 0, offsetY = 0;
+            handle.addEventListener('mousedown', (e) => {
+                if (e.target.closest('button')) return;
+                dragging = true;
+                const rect = overlay.getBoundingClientRect();
+                offsetX = e.clientX - rect.left;
+                offsetY = e.clientY - rect.top;
+                overlay.style.right = 'auto';
+                overlay.style.left = `${rect.left}px`;
+                overlay.style.top = `${rect.top}px`;
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!dragging) return;
+                overlay.style.left = `${Math.max(8, Math.min(window.innerWidth - overlay.offsetWidth - 8, e.clientX - offsetX))}px`;
+                overlay.style.top = `${Math.max(8, Math.min(window.innerHeight - 60, e.clientY - offsetY))}px`;
+            });
+            window.addEventListener('mouseup', () => { dragging = false; });
+        }
+
+        function refreshDevHackerUI() {
+            const overlay = document.getElementById('devHackerOverlay');
+            if (!overlay) return;
+            let activeCount = 0;
+
+            overlay.querySelectorAll('.hacker-toggle-row').forEach((row) => {
+                const key = row.dataset.cheatKey;
+                const on = !!devCheats[key];
+                if (on) activeCount++;
+                row.classList.toggle('active', on);
+                row.querySelector('.hacker-pill').textContent = on ? 'ON' : 'OFF';
+            });
+
+            DEV_SLIDER_SECTIONS.forEach((sec) => {
+                sec.sliders.forEach((s) => {
+                    const row = overlay.querySelector(`.hacker-slider-row[data-slider-key="${s.key}"]`);
+                    if (!row) return;
+                    const val = devSliders[s.key];
+                    const isModified = Math.abs(val - s.def) > 0.001;
+                    if (isModified) activeCount++;
+                    row.classList.toggle('modified', isModified);
+                    row.querySelector('.hacker-slider-val').textContent = formatSliderValue(s, val);
+                    row.querySelector('input').value = val;
+                });
+            });
+
+            renderDevCpuManager();
+            renderDevTeleportList();
+            renderDevToyPlayersList();
+            const counter = overlay.querySelector('#hackerActiveCount');
+            if (counter) counter.textContent = `ACTIVE: ${activeCount}`;
+        }
+
+        function toggleDevHackerMenu(forceState) {
+            initDevHackerMenu();
+            const overlay = document.getElementById('devHackerOverlay');
+            const next = typeof forceState === 'boolean' ? forceState : !overlay.classList.contains('open');
+            overlay.classList.toggle('open', next);
+            if (next) refreshDevHackerUI();
+        }
+
+        function applyDevCheatsPerFrame(dt) {
+            if (!gameActive) return;
+
+            syncCheatSideEffects();
+
+            if (devCheats.sporadicColorGlitch) {
+                window._colorGlitchTimer = (window._colorGlitchTimer || 0) - dt;
+                if (window._colorGlitchTimer <= 0) {
+                    const randHex = () => '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
+                    localRunner.bodyColor = randHex();
+                    localRunner.scarfColor = randHex();
+                    localRunner.hatColor = randHex();
+                    if (typeof p1ColorDot !== 'undefined' && p1ColorDot) p1ColorDot.style.backgroundColor = localRunner.bodyColor;
+                    if (typeof minColorDot !== 'undefined' && minColorDot) minColorDot.style.backgroundColor = localRunner.bodyColor;
+                    const rate = Math.max(0.5, devSliders.colorShiftRate || 6.0);
+                    window._colorGlitchTimer = (0.15 + Math.random() * 0.85) / (rate / 6.0);
+                }
+            } else if (window._colorGlitchTimer !== undefined) {
+                window._colorGlitchTimer = undefined;
+                if (typeof applyLocalPaletteUI === 'function') applyLocalPaletteUI();
+            }
+
+            tickEntityRemoteEffects(localRunner, dt);
+            for (const b of getActiveBots()) tickEntityRemoteEffects(b, dt);
+            for (const rp of remotePlayers.values()) tickEntityRemoteEffects(rp, dt);
+
+            if (window._prankTimers) {
+                if (window._prankTimers.freeze > 0) {
+                    window._prankTimers.freeze = Math.max(0, window._prankTimers.freeze - dt);
+                    localRunner.vx = 0;
+                    localRunner.vy = Math.min(0, localRunner.vy);
+                    localRunner.hitstunTimer = Math.max(localRunner.hitstunTimer, 0.15);
+                }
+                if (window._prankTimers.spin > 0) {
+                    window._prankTimers.spin = Math.max(0, window._prankTimers.spin - dt);
+                    localRunner.rollSpinAngle = (localRunner.rollSpinAngle || 0) + 18 * dt;
+                    localRunner.tiltAngle = Math.sin(Date.now() * 0.02) * 0.7;
+                    if (window._prankTimers.spin === 0) {
+                        localRunner.rollSpinAngle = 0;
+                        localRunner.tiltAngle = 0;
+                    }
+                }
+                if (window._prankTimers.reverseControls > 0) {
+                    window._prankTimers.reverseControls = Math.max(0, window._prankTimers.reverseControls - dt);
+                }
+            }
+
+            if (devCheats.auraLaunchOthers || devCheats.auraFreezeOthers || devCheats.auraRainbowOthers) {
+                const others = [...getActiveBots(), ...remotePlayers.values()];
+                for (const o of others) {
+                    if (!o || o.id === localPlayerId) continue;
+                    const dx = (o.x + (o.w || 16) / 2) - (localRunner.x + localRunner.w / 2);
+                    const dy = (o.y + (o.h || 20) / 2) - (localRunner.y + localRunner.h / 2);
+                    const dist = Math.hypot(dx, dy);
+                    if (dist < 170) {
+                        if (devCheats.auraLaunchOthers) {
+                            o.vy = -680;
+                            o.vx = (dx >= 0 ? 1 : -1) * 420;
+                            if (typeof o.isoVz === 'number') o.isoVz = 520;
+                        }
+                        if (devCheats.auraFreezeOthers) {
+                            o.vx *= 0.15;
+                            o.vy *= 0.15;
+                            o.hitstunTimer = Math.max(o.hitstunTimer || 0, 0.25);
+                        }
+                        if (devCheats.auraRainbowOthers) {
+                            const h = Math.floor((Date.now() * 0.4 + dist * 3) % 360);
+                            o.bodyColor = `hsl(${h}, 95%, 56%)`;
+                            o.scarfColor = `hsl(${(h + 120) % 360}, 95%, 56%)`;
+                            o.hatColor = `hsl(${(h + 240) % 360}, 95%, 56%)`;
+                            o.rollSpinAngle = (o.rollSpinAngle || 0) + 14 * dt;
+                        }
+                    }
+                }
+            }
+
+            if (devCheats.wackyGoofyMode) {
+                window._goofyClock = (window._goofyClock || 0) + dt;
+                window._goofyColorTimer = (window._goofyColorTimer || 0) - dt;
+                const spinRate = devSliders.goofySpinSpeed ?? 6.0;
+                const squashAmt = devSliders.goofySquashIntensity ?? 0.45;
+                const t = window._goofyClock * spinRate;
+
+                localRunner.rollSpinAngle = (localRunner.rollSpinAngle || 0) + spinRate * 2.4 * dt;
+                localRunner.tiltAngle = Math.sin(t * 1.7) * 0.65;
+                localRunner.scaleX = Math.max(0.35, 1 + Math.sin(t * 2.3) * squashAmt);
+                localRunner.scaleY = Math.max(0.35, 1 + Math.cos(t * 2.3) * squashAmt);
+                localRunner.facing = Math.sin(t * 3.1) >= 0 ? 1 : -1;
+
+                if (window._goofyColorTimer <= 0) {
+                    const hueA = Math.floor(Math.random() * 360);
+                    const hueB = (hueA + 120) % 360;
+                    const hueC = (hueA + 240) % 360;
+                    localRunner.bodyColor = `hsl(${hueA}, 95%, 56%)`;
+                    localRunner.scarfColor = `hsl(${hueB}, 98%, 54%)`;
+                    localRunner.hatColor = `hsl(${hueC}, 96%, 58%)`;
+                    if (typeof p1ColorDot !== 'undefined' && p1ColorDot) p1ColorDot.style.backgroundColor = localRunner.bodyColor;
+                    if (typeof minColorDot !== 'undefined' && minColorDot) minColorDot.style.backgroundColor = localRunner.bodyColor;
+                    window._goofyColorTimer = Math.max(0.04, (0.08 + Math.random() * 0.24) / Math.max(0.5, spinRate / 6.0));
+
+                    if (typeof spawnParticles === 'function') {
+                        spawnParticles(
+                            localRunner.x + localRunner.w / 2,
+                            localRunner.y + localRunner.h / 2,
+                            localRunner.scarfColor,
+                            6
+                        );
+                    }
+                    if (Math.random() < 0.08 && typeof addFloatingCallout === 'function') {
+                        const quips = ['BONK!', 'WOBBLE!', 'ZOOM!', 'GOOFY!', 'SPINNY!', 'YEEHAW!'];
+                        const word = quips[Math.floor(Math.random() * quips.length)];
+                        addFloatingCallout(localRunner.x + localRunner.w / 2, localRunner.y - 14, word, localRunner.hatColor);
+                    }
+                }
+            } else if (window._goofyClock !== undefined) {
+                window._goofyClock = undefined;
+                window._goofyColorTimer = undefined;
+                localRunner.rollSpinAngle = 0;
+                localRunner.tiltAngle = 0;
+                localRunner.scaleX = 1;
+                localRunner.scaleY = 1;
+                if (!devCheats.sporadicColorGlitch && typeof applyLocalPaletteUI === 'function') {
+                    applyLocalPaletteUI();
+                }
+            }
+
+            // Tag mode cheats
+            if (devCheats.cannotBeTagged && localRunner.isIt) {
+                localRunner.isIt = false;
+                const candidates = [...getActiveBots(), ...remotePlayers.values()].filter(p => p && p.id !== localPlayerId);
+                if (candidates.length > 0) {
+                    candidates[0].isIt = true;
+                    candidates[0].itChangedAt = Date.now();
+                }
+                if (typeof updateHud === 'function') updateHud();
+            }
+
+            if (devCheats.noTagFreeze && typeof tagFreezeTimer === 'number' && tagFreezeTimer > 0) {
+                tagFreezeTimer = 0;
+            }
+
+            if (devCheats.autoTag && matchMode === 'tag') {
+                const allActive = [localRunner, ...getActiveBots(), ...remotePlayers.values()];
+                const anyoneIt = allActive.some(p => p && p.isIt);
+                if (!anyoneIt && !devCheats.cannotBeTagged) {
+                    localRunner.isIt = true;
+                    localRunner.itChangedAt = Date.now();
+                    if (typeof updateHud === 'function') updateHud();
+                }
+
+                if (localRunner.isIt) {
+                    let nearest = null;
+                    let bestDist = Infinity;
+                    for (const p of allActive) {
+                        if (!p || p.id === localPlayerId || p.isIt) continue;
+                        const d = Math.hypot((p.x + p.w / 2) - (localRunner.x + localRunner.w / 2), (p.y + p.h / 2) - (localRunner.y + localRunner.h / 2));
+                        if (d < bestDist) {
+                            bestDist = d;
+                            nearest = p;
+                        }
+                    }
+                    if (nearest) {
+                        const dx = (nearest.x + nearest.w / 2) - (localRunner.x + localRunner.w / 2);
+                        const dy = (nearest.y + nearest.h / 2) - (localRunner.y + localRunner.h / 2);
+                        const dist = Math.hypot(dx, dy) || 1;
+                        const chaseSpeed = 520 * (devSliders.moveSpeedMult || 1.0);
+                        localRunner.vx += (dx / dist) * chaseSpeed * 12 * dt;
+                        localRunner.vy += (dy / dist) * chaseSpeed * 10 * dt;
+                        localRunner.facing = dx >= 0 ? 1 : -1;
+                        localRunner.grounded = false;
+                    }
+                }
+            }
+
+            if (devCheats.instantRespawn && localRunner.respawnPlatformTimer > 0) {
+                localRunner.respawnPlatformTimer = 0;
+            }
+
+            if (devCheats.alwaysParry && localRunner.shielding) {
+                localRunner.parryWindow = Math.max(localRunner.parryWindow, 0.25);
+            }
+
+            if (devCheats.magnetTargets) {
+                const targets = [...getActiveBots(), ...trainingDummies];
+                for (const t of targets) {
+                    if (!t || t.id === localPlayerId) continue;
+                    const dx = (localRunner.x + localRunner.w / 2) - (t.x + t.w / 2);
+                    const dy = (localRunner.y + localRunner.h / 2) - (t.y + t.h / 2);
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > 28 && dist < 320) {
+                        t.vx += (dx / dist) * 680 * dt;
+                        t.vy += (dy / dist) * 520 * dt;
+                    }
+                }
+            }
+
+            if (devCheats.noDamage) {
+                localRunner.damage = 0;
+                if (typeof isoRpg !== 'undefined') isoRpg.hp = isoRpg.maxHp;
+            }
+            if (devCheats.godInvuln) {
+                localRunner.invulnTimer = Math.max(localRunner.invulnTimer, 0.25);
+                if (typeof isoRpg !== 'undefined') isoRpg.invuln = Math.max(isoRpg.invuln, 0.25);
+            }
+            if (devCheats.infShield) {
+                localRunner.shieldHp = 100;
+            } else if (devSliders.shieldRegenMult !== 1.0 && localRunner.shieldHp < 100) {
+                localRunner.shieldHp = Math.min(100, localRunner.shieldHp + 8 * (devSliders.shieldRegenMult - 1) * dt);
+            }
+            if (devCheats.noHitstun) {
+                localRunner.hitstunTimer = 0;
+            }
+            if (devCheats.infJumps) {
+                localRunner.jumpsLeft = 999;
+            }
+            if (devCheats.infAirDash) {
+                localRunner.airDashesLeft = 99;
+                localRunner.dashCooldown = 0;
+            }
+            if (devCheats.infHover) {
+                localRunner.hoverFuel = 99;
+            }
+
+            if (devCheats.zeroCooldowns || devCheats.rapidFire) {
+                localRunner.attackCooldown = 0;
+                localRunner.specialCooldown = 0;
+                if (typeof isoRpg !== 'undefined') {
+                    isoRpg.techniqueCd = 0;
+                    isoRpg.attackCd = 0;
+                }
+            } else if (devSliders.attackRateMult !== 1.0) {
+                const extraCd = (devSliders.attackRateMult - 1.0) * dt;
+                if (localRunner.attackCooldown > 0) localRunner.attackCooldown = Math.max(0, localRunner.attackCooldown - extraCd);
+                if (localRunner.specialCooldown > 0) localRunner.specialCooldown = Math.max(0, localRunner.specialCooldown - extraCd);
+                if (typeof isoRpg !== 'undefined') {
+                    if (isoRpg.techniqueCd > 0) isoRpg.techniqueCd = Math.max(0, isoRpg.techniqueCd - extraCd);
+                    if (isoRpg.attackCd > 0) isoRpg.attackCd = Math.max(0, isoRpg.attackCd - extraCd);
+                }
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'F8' && e.ctrlKey && e.altKey) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (e.repeat) return;
+                toggleDevHackerMenu();
+            }
+        }, true);
 
         // Initialize customizer swatches, fighter roster, and multiplayer network
         applyLocalPaletteUI();
