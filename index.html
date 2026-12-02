@@ -10101,7 +10101,7 @@
                         <span class="hacker-title">&gt;_ DEV_OVERRIDE.EXE</span>
                         <span class="hacker-badge">ROOT + SLIDERS</span>
                     </div>
-                    <button class="hacker-close" id="hackerCloseBtn" title="Close (Ctrl+Alt+F8)">[X]</button>
+                    <button class="hacker-close" id="hackerCloseBtn" title="Close (F8)">[X]</button>
                 </div>
                 <div class="hacker-actions">
                     <button class="hacker-action-btn" id="hackEnableAll">[ ENABLE ALL ]</button>
@@ -10111,7 +10111,7 @@
                 </div>
                 <div class="hacker-body" id="hackerBody"></div>
                 <div class="hacker-footer">
-                    <span>HOTKEY: [CTRL+ALT+F8] TOGGLE MENU</span>
+                    <span>HOTKEY: [F8] TOGGLE MENU</span>
                     <span id="hackerActiveCount">ACTIVE: 0</span>
                 </div>
             `;
@@ -10565,7 +10565,7 @@
         }
 
         window.addEventListener('keydown', (e) => {
-            if (e.code === 'F8' && e.ctrlKey && e.altKey) {
+            if (e.code === 'F8') {
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 if (e.repeat) return;
